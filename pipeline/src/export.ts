@@ -58,8 +58,11 @@ const TS = 512;                  // web tile size
 const SPLIT = CAMERA.tile / TS;  // web tiles per art tile edge
 const NATIVE_Z = 8;
 const MIN_Z = 2;
-/** AVIF q50 ≈ the old WebP q72 in PSNR at ~40% fewer bytes (measured on painted tiles). */
-const FORMAT = "avif", QUALITY = 50;
+/** AVIF q50 ≈ the old WebP q72 in PSNR at ~40% fewer bytes (measured on painted tiles). Effort 2 at q56 matches
+ *  effort 4 at q50 in PSNR (32.7 dB) at ~8× the encode speed and ~12% more bytes (160 Stuttgart tiles). */
+const FORMAT = "avif", QUALITY = 56, EFFORT = 2;
+/** the encoder settings as stamps carry them: changing them rebuilds every tile */
+const ENC = `${FORMAT}${QUALITY}e${EFFORT}`;
 /** version of the zoomed-out tile build, part of its stamp ("raw": composited from raw pixels, no lossy pass in between) */
 const PYRAMID = "raw";
 const MARGIN = 16; // neighbour pixels used when building each zoomed-out tile
@@ -313,7 +316,7 @@ async function pool(jobs: Array<() => Promise<void>>) {
  *  the encoder is deterministic, so the same pixels give the same bytes. */
 const uniform = new Map<string, Promise<Buffer>>();
 function encode(rgb: Buffer): Promise<Buffer> {
-  const run = () => sharp(rgb, { raw: { width: TS, height: TS, channels: 3 } }).avif({ quality: QUALITY, effort: 4 }).toBuffer();
+  const run = () => sharp(rgb, { raw: { width: TS, height: TS, channels: 3 } }).avif({ quality: QUALITY, effort: EFFORT }).toBuffer();
   const r = rgb[0], g = rgb[1], b = rgb[2];
   for (let p = 3; p < rgb.length; p += 3) if (rgb[p] !== r || rgb[p + 1] !== g || rgb[p + 2] !== b) return run();
   const k = `${r},${g},${b}`;
@@ -367,7 +370,7 @@ async function exportLayer(layer: string, sources: Map<Key, string>) {
     if (!legacy || !old || !st.hashes[id] || !existsSync(file)) return false;
     // the old stamp: <absolute source path>@<mtime>@edge…d[@deck style]@<format><quality>; the path is
     // compared below data/derived/, so a moved checkout still matches
-    const rest = `@${statSync(file).mtimeMs}@edge${EDGE0}-${EDGE1}d${painted ? `@${DECK_STYLE}` : ""}@${FORMAT}${QUALITY}`;
+    const rest = `@${statSync(file).mtimeMs}@edge${EDGE0}-${EDGE1}d${painted ? `@${DECK_STYLE}` : ""}@${FORMAT}50`; // the quality those stamps were made with
     return old.endsWith(`/data/derived/${relative(DERIVED, file)}${rest}`);
   };
   const legacyParent = (id: string, near: Array<[number, number]>, z: number) =>
@@ -426,7 +429,7 @@ async function exportLayer(layer: string, sources: Map<Key, string>) {
       for (let i = 0; i < SPLIT; i++) {
         const x = tx * SPLIT + i, y = ty * SPLIT + j, id = `${NATIVE_Z}/${x}_${y}`;
         const tag = edgeTag(x * TS, y * TS);
-        const stamp = `${src}@${tag ? `e${tag}` : "in"}@edge${EDGE0}-${EDGE1}${painted ? `@${DECK_STYLE}` : ""}@${FORMAT}${QUALITY}`;
+        const stamp = `${src}@${tag ? `e${tag}` : "in"}@edge${EDGE0}-${EDGE1}${painted ? `@${DECK_STYLE}` : ""}@${ENC}`;
         level.add(key(x, y));
         produced.add(id);
         if (SCOPE && st.hashes[id] && !SCOPE.some(([a, b, c, d]) => x * TS < c + SCOPE_MARGIN && (x + 1) * TS > a - SCOPE_MARGIN && y * TS < d + SCOPE_MARGIN && (y + 1) * TS > b - SCOPE_MARGIN)) continue;
@@ -525,7 +528,7 @@ async function exportForeground(renders: Map<Key, string>, layer = "fg", minZ = 
     for (let j = 0; j < SPLIT; j++) for (let i = 0; i < SPLIT; i++) {
       grids.push(edgeTag((tx * SPLIT + i) * TS, (ty * SPLIT + j) * TS) || "in");
     }
-    stampOf.set(k, hash(`fg1:${sourceHash(f)}:${sourceHash(maskOf(f))}:${grids.join(",")}@${FORMAT}${QUALITY}`));
+    stampOf.set(k, hash(`fg1:${sourceHash(f)}:${sourceHash(maskOf(f))}:${grids.join(",")}@${ENC}`));
   }
   const pubHash = (z: number, x: number, y: number) => st.hashes[`${z}/${x}_${y}`];
   // a render tile as RGBA, its alpha the mask faded at the map's edge (a few kept: the levels out reuse them)
@@ -563,7 +566,7 @@ async function exportForeground(renders: Map<Key, string>, layer = "fg", minZ = 
     const rgba = await make();
     st.sources[id] = stamp;
     if (empty(rgba)) { delete st.hashes[id]; checkpoint(); return; }
-    const buf = await sharp(rgba, { raw: { width: TS, height: TS, channels: 4 } }).avif({ quality: QUALITY, effort: 4 }).toBuffer();
+    const buf = await sharp(rgba, { raw: { width: TS, height: TS, channels: 4 } }).avif({ quality: QUALITY, effort: EFFORT }).toBuffer();
     mkdirSync(join(root, `${z}`, `${x}`), { recursive: true });
     writeFileSync(join(root, `${z}`, `${x}`, `${y}.${FORMAT}`), buf);
     st.hashes[id] = hash(buf);
