@@ -481,45 +481,49 @@ fields on or off in its own preset. A field that needs data beyond OSM does noth
 a field: `fetch` (fetches only what is missing, such as `osm-power.json`), then `ground`, `scene`, `render` and
 `export` per area.
 
-| Field | Draws | Needs | stuttgart | zagreb | poland |
-|---|---|---|---|---|---|
-| `castShadow` | sun shadows of buildings and trees | | – | – | on |
-| `walls` | wall palette per building style | | – | – | on |
-| `monumental` | building kinds as monumental walls | | – | – | churches |
-| `eaves` | roof overhangs, gutters | LoD2 roofs | on | – | on |
-| `trunks` | broadleaf crowns on a trunk | | – | – | on |
-| `streetDetail` | OSM sidewalks and surfaces | | on | – | on |
-| `lawns` | lawns where the orthophoto is green | `gugik` | – | – | on |
-| `richTrees` | lobed crowns, species shapes | | – | – | on |
-| `bushes` | bushes from the low surface model | `gugik` | – | – | on |
-| `bridgeDetail` | bridge decks, parapets, piers | | on | – | on |
-| `bridgeAbutments` | bridge ends carried to the embankment | | on | – | on |
-| `bridgeParapets` | parapets on both edges of each bridge way, or the outer ones only | | outer | – | both |
-| `powerLines` | pylons and conductors | `osm-power.json` | on | – | on |
-| `playgrounds` | playground equipment | `osm-play.json` | on | – | on |
-| `waterDetail` | shallows, banks, streams as lines | `osm-water.json` | on | – | on |
-| `parkedCars` | cars on lots and bays | `osm-parking.json` | on | – | on |
-| `barriers` | OSM fences, walls, hedges, guard rails | `osm-barriers.json` | – | – | on |
-| `streetLamps` | street lamps | `osm-furniture.json` | on | – | on |
-| `roofsOnPosts` | carports, canopies, shelters | `osm-furniture.json` | – | – | on |
-| `streetFurniture` | stops, benches, flags (Polish), signs | `osm-furniture.json` | – | – | on |
-| `closedLines` | closed road and path ways kept whole | | on | on | on |
-| `roofDetail` | tiles, seams, chimneys | | on | – | on |
-| `bigRoofs` | halls and plant on big flat roofs | | on | – | – |
-| `flatRoofDetail` | membranes, small roof units | | on | – | – |
-| `creaseInk` | ink where the surface turns (ridges, roof meets wall) | | 0.55 | – | – |
-| `eavesShadow` | soft shadow under the eaves of pitched roofs | | on | – | – |
-| `insetWindows` | windows set into the wall | | on | – | – |
-| `wholeWindows` | no windows cut by roofs | | on | – | – |
-| `constructionSites` | sites with machines and cranes | | on | – | – |
-| `pitchMarkings` | football pitches, tennis courts, running-track lanes | | on | – | – |
-| `graves` | rows of graves in cemeteries | | on | – | – |
-| `pathInk` | inked paths, plazas and lots | | on | – | – |
-| `gardens` | hedges, fences, bushes, allotments on property lines | ALKIS (`lgl`) | on | – | – |
-| `treeShadow` | tree shadows over paths and streets | | on | – | – |
-| `repaint` | the AI-repaint house style | | on | on | – |
-| `ink` | ink outlines and ambient occlusion of the post pass: `strength`, crease range, corner darkening | | 0.75 | 0.75 | 0.9 |
-| `sawtoothRoofs` | sawtooth roofs on halls over this size (m²) | | 10000 | – | – |
+| Field | Draws | Needs | stuttgart | zagreb | poland | tbilisi |
+|---|---|---|---|---|---|---|
+| `castShadow` | sun shadows of buildings and trees | | – | – | on | – |
+| `walls` | wall palette per building style | | – | – | on | – |
+| `monumental` | building kinds as monumental walls | | – | – | churches | – |
+| `eaves` | roof overhangs, gutters | LoD2 roofs | on | – | on | – |
+| `trunks` | broadleaf crowns on a trunk | | – | – | on | – |
+| `streetDetail` | OSM sidewalks and surfaces | | on | – | on | – |
+| `lawns` | lawns where the orthophoto is green | `gugik` | – | – | on | – |
+| `richTrees` | lobed crowns, species shapes | | – | – | on | – |
+| `bushes` | bushes from the low surface model | `gugik` | – | – | on | – |
+| `bridgeDetail` | bridge decks, parapets, piers | | on | – | on | – |
+| `bridgeAbutments` | bridge ends carried to the embankment | | on | – | on | – |
+| `bridgeParapets` | parapets on both edges of each bridge way, or the outer ones only | | outer | – | both | – |
+| `powerLines` | pylons and conductors | `osm-power.json` | on | – | on | – |
+| `playgrounds` | playground equipment | `osm-play.json` | on | – | on | – |
+| `waterDetail` | shallows, banks, streams as lines | `osm-water.json` | on | – | on | – |
+| `parkedCars` | cars on lots and bays | `osm-parking.json` | on | – | on | – |
+| `barriers` | OSM fences, walls, hedges, guard rails | `osm-barriers.json` | – | – | on | – |
+| `streetLamps` | street lamps | `osm-furniture.json` | on | – | on | – |
+| `roofsOnPosts` | carports, canopies, shelters | `osm-furniture.json` | – | – | on | – |
+| `streetFurniture` | stops, benches, flags (Polish), signs | `osm-furniture.json` | – | – | on | – |
+| `closedLines` | closed road and path ways kept whole | | on | on | on | on |
+| `roofDetail` | tiles, seams, chimneys | | on | – | on | on |
+| `bigRoofs` | halls and plant on big flat roofs | | on | – | – | – |
+| `flatRoofDetail` | membranes, small roof units | | on | – | – | – |
+| `creaseInk` | ink where the surface turns (ridges, roof meets wall) | | 0.55 | – | – | – |
+| `eavesShadow` | soft shadow under the eaves of pitched roofs | | on | – | – | – |
+| `insetWindows` | windows set into the wall | | on | – | – | – |
+| `wholeWindows` | no windows cut by roofs | | on | – | – | – |
+| `constructionSites` | sites with machines and cranes | | on | – | – | – |
+| `pitchMarkings` | football pitches, tennis courts, running-track lanes | | on | – | – | – |
+| `graves` | rows of graves in cemeteries | | on | – | – | – |
+| `pathInk` | inked paths, plazas and lots | | on | – | – | – |
+| `gardens` | hedges, fences, bushes, allotments on property lines | ALKIS (`lgl`) | on | – | – | – |
+| `treeShadow` | tree shadows over paths and streets | | on | – | – | – |
+| `repaint` | the AI-repaint house style | | on | on | – | on |
+| `ink` | ink outlines and ambient occlusion of the post pass: `strength`, crease range, corner darkening | | 0.75 | 0.75 | 0.9 | 0.75 |
+| `sawtoothRoofs` | sawtooth roofs on halls over this size (m²) | | 10000 | – | – | – |
+| `osmRoofs` | hipped or gabled roofs in the preset's colours on low OSM houses without `roof:shape`; every mapped shape on any outline | no `sources` (OSM buildings) | – | – | – | on |
+| `osmParts` | buildings drawn from their `building:part`s | no `sources`, `osm-building-parts.json` | – | – | – | on |
+| `osmLevels` | storeys of OSM buildings without `height` or `building:levels`, by kind and footprint | no `sources` (OSM buildings) | – | – | – | on |
+| `softBanks` | rivers smoothed along their fall, banks eased down to the water | no `sources` (Copernicus terrain) | – | – | – | on |
 
 ## Licence
 
