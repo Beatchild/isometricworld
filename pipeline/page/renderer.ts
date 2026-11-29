@@ -179,10 +179,10 @@ function buildGround(tx: number, ty: number, data?: TileObjects) {
   // bridges (styled regions): off the ground, onto their own deck above the gap (bridges.ts)
   const bridges = STYLED ? visible.filter((f) => f.b && f.l && f.l.length >= 2) : [];
   // LoD2 footprints cast the same contact shadows as extruded buildings
-  const shadows = { b: [...(data?.b ?? []), ...(data?.m ?? []).filter((m) => !m[9] || m[9] < 2).map((m) => [m[4], m[5], m[0], null] as [P2[], number, number, null])], t: data?.t ?? [] };
+  const shadows = { b: [...(data?.b ?? []), ...(data?.m ?? []).filter((m) => !m[9] || m[9] < 2).map((m) => [m[4], m[5], m[0], null] as [P2[], number, number, null])], t: data?.t ?? [], s: data?.s ?? [] };
   const ctx = cv.getContext("2d")!;
   // regions with cast shadows (post pass) skip the short contact shadows, which would point the same way
-  drawGround(ctx, bridges.length ? visible.filter((f) => !bridges.includes(f)) : visible, [x0, y0, x1, y1], GROUND_MPT, SHADOWS ? { b: [], t: [] } : shadows, ground, STYLED ? SHADOW : undefined, STYLED && STYLE.lawns, false, STYLED && STYLE.waterDetail, STYLED && STYLE.repaint);
+  drawGround(ctx, bridges.length ? visible.filter((f) => !bridges.includes(f)) : visible, [x0, y0, x1, y1], GROUND_MPT, SHADOWS ? { b: [], t: [] } : shadows, ground, STYLED ? SHADOW : undefined, STYLED && STYLE.lawns, false, STYLED && STYLE.waterDetail, STYLED && STYLE.repaint, STYLED && STYLE.pathInk, STYLED ? STYLE.treeShadow : null);
   buildDecks(ctx, bridges, [x0, y0, x1, y1], w, h, visible.filter((f) => !f.b && f.l && (f.k === "rail" || ["highway", "street", "lane", "dirtroad"].includes(f.k))));
   if (STYLED) deckShadows(ctx, data);
   groundTexture.needsUpdate = true;
@@ -300,6 +300,20 @@ function buildDecks(ctx: CanvasRenderingContext2D, osmBridges: Feature[], [x0, y
   /** a concrete quad into the fascia mesh (both sides drawn), lit by its normal */
   const quad = (q: number[][], n: number[]) => { for (const k of [0, 1, 2, 0, 2, 3]) { side.push(...q[k]); sideN.push(...n); } };
   const top: number[] = [], uv: number[] = [], side: number[] = [], sideN: number[] = [];
+  // preset bridgeParapets "outer": no parapet where another deck at the same height runs right beside this one (OSM
+  // maps a wide bridge as one way per carriageway, tram and footway: walls stood between its lanes)
+  const OUTER = BRIDGE_DETAIL && STYLE.bridgeParapets === "outer";
+  const others = OUTER ? bridges.map((f) => ({ f, l: f.l!, deck: deckHeight(f.l!, ground, f.e), half: f.k === "rail" ? 2.5 : (f.w ?? 6) / 2 + CORNICE })) : [];
+  const besideDeck = (self: Feature, x: number, y: number, z: number) => others.some((o) => {
+    if (o.f === self) return false;
+    for (let i = 1; i < o.l.length; i++) {
+      const [ax, ay] = o.l[i - 1], [bx, by] = o.l[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + dx * t, py = ay + dy * t;
+      if (Math.hypot(x - px, y - py) > o.half + 0.6) continue;
+      if (Math.abs(o.deck.at(o.deck.cum[i - 1] + Math.sqrt(L2) * t, px, py) - z) < 1.5) return true;
+    }
+    return false;
+  });
   const U = (x: number, y: number) => [(x - x0) / (x1 - x0), (y - y0) / (y1 - y0)];
   ctx.save();
   ctx.fillStyle = "rgba(40,40,48,0.28)";
@@ -341,6 +355,7 @@ function buildDecks(ctx: CanvasRenderingContext2D, osmBridges: Feature[], [x0, y
       if (BRIDGE_DETAIL) for (const sgn of [1, -1]) {
         const at = (p: typeof a, n: number[], ln: number, o: number) => [p.x + (sgn * n[0] * o) / ln, p.y + (sgn * n[1] * o) / ln];
         const ao = at(a, na, la, half - 0.1), bo = at(b, nb, lb, half - 0.1), ai = at(a, na, la, half - 0.4), bi = at(b, nb, lb, half - 0.4);
+        if (OUTER) { const m = at(a, na, la, half + 0.3), n = at(b, nb, lb, half + 0.3); if (besideDeck(f, m[0], m[1], a.z) || besideDeck(f, n[0], n[1], b.z)) continue; }
         const out = [(sgn * na[0]) / la, (sgn * na[1]) / la, 0];
         quad([[ao[0], ao[1], a.z], [bo[0], bo[1], b.z], [bo[0], bo[1], b.z + PARAPET], [ao[0], ao[1], a.z + PARAPET]], out);
         quad([[ai[0], ai[1], a.z], [bi[0], bi[1], b.z], [bi[0], bi[1], b.z + PARAPET], [ai[0], ai[1], a.z + PARAPET]], [-out[0], -out[1], 0]);
@@ -492,7 +507,7 @@ type P2 = [number, number];
 export interface TileObjects {
   b: Array<[P2[], number, number, number | null]>; // ring, height, style, ground hint (ellipsoid)
   t: Array<[number, number, number, number, number?]>; // x, y, radius, crown height, species (Zagreb: species.ts)
-  s?: Array<[number, number, number, number]>;     // bushes and hedges: x, y, radius, top (preset bushes)
+  s?: Array<[number, number, number, number, number?]>; // bushes and hedges: x, y, radius, top (preset bushes), bloom (preset gardens)
   /** LoD2 meshes: style, roof kind, roof xyz[], wall (xyz, along, above base)[], footprint, height, seed */
   m?: Array<[number, number, number[], number[], P2[], number, number, (number[] | null)?, (number[] | null)?, (number | null)?, number?, number?]>; // … osm roof, osm wall, bare (no roof furniture), storeys, façade flags (scene.ts facadeFlags)
 }
@@ -1817,7 +1832,7 @@ function addMeshes(data: TileObjects, pos: number[], nor: number[], col: number[
     const planes: Plane[] = [];
     // preset flatRoofDetail: the building's long axis (its longest footprint edge, mod 180°) for the roof's sheets
     let flatAxis: number | null = null;
-    if (STYLE.flatRoofDetail && !deck) {
+    if (STYLE.flatRoofDetail && !deck && bare !== 4) { // bare 4: graves (graves.ts), plain tops
       let best = 0;
       for (let i = 0; i < footprint.length; i++) {
         const [ax, ay] = footprint[i], [bx, by] = footprint[(i + 1) % footprint.length], L = Math.hypot(bx - ax, by - ay);
@@ -1948,8 +1963,9 @@ function buildObjects(data: TileObjects) {
     objects.add(new THREE.Mesh(geo, buildingMaterial));
   }
   if (data.t.length && STYLED && STYLE.richTrees) objects.add(...richTrees(data.t, ground, treeMaterial, SUN));
-  if (data.s?.length && STYLED && STYLE.richTrees) objects.add(...richBushes(data.s, ground, SUN));
-  else if (data.t.length) {
+  if (data.s?.length && STYLED && (STYLE.richTrees || STYLE.gardens)) objects.add(...richBushes(data.s, ground, SUN));
+  // plain crowns unless rich bushes took this branch before (kept as it was for presets with richTrees)
+  if (!(data.s?.length && STYLED && STYLE.richTrees) && data.t.length) {
     const crowns = new THREE.InstancedMesh(STYLED ? CROWN : new THREE.IcosahedronGeometry(1, 2), treeMaterial, data.t.length);
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5), treeMaterial, data.t.length);
     const m = new THREE.Matrix4(), c = new THREE.Color(), bark = STYLED && STYLE.repaint ? new THREE.Color(0.40, 0.31, 0.23) : new THREE.Color(0.45, 0.36, 0.28);
