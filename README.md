@@ -511,7 +511,7 @@ a field: `fetch` (fetches only what is missing, such as `osm-power.json`), then 
 | `gardens` | hedges, fences, bushes, allotments on property lines | ALKIS (`lgl`) | on | – | – |
 | `treeShadow` | tree shadows over paths and streets | | on | – | – |
 | `repaint` | the AI-repaint house style | | on | on | – |
-| `ink`, `creaseInk`, `eavesShadow` | outline strength, crease ink, eaves shadow | | set | set | set |
+| `ink` | ink outlines and ambient occlusion of the post pass: `strength`, crease range, corner darkening | | 0.75 | 0.75 | 0.9 |
 | `sawtoothRoofs` | sawtooth roofs on halls over this size (m²) | | 10000 | – | – |
 
 ## Licence
