@@ -76,6 +76,7 @@ const GARDENS = STYLED && styleOf(region.style).gardens && region.sources === "l
 const CLOSED_LINES = STYLED && styleOf(region.style).closedLines;
 /** preset repaint: rail yards and platforms beside open-air track (page/ground.ts draws them) */
 const REPAINT = STYLED && styleOf(region.style).repaint;
+const CONCRETE = STYLED && styleOf(region.style).concreteYards;
 /** Preset `parkedCars`: the stall lines of the parking lots (parking.ts; the cars: scene.ts). */
 const PARKED = STYLED && styleOf(region.style).parkedCars;
 const SITES = STYLED && styleOf(region.style).constructionSites;
@@ -280,6 +281,7 @@ function areaKind(t: Record<string, string>): string | null {
   if (["school", "university", "college", "hospital"].includes(am)) return "campus";
   if (t.aeroway === "aerodrome") return "park"; // a small airfield's grass (EDTQ Pattonville is also tagged landuse=military)
   if (REPAINT && lu === "railway") return "railyard"; // preset repaint: light gravel under the darker track beds
+  if (CONCRETE && lu === "military") return "military"; // preset concreteYards: a base is barracks and lawns, not a concrete yard
   if (["industrial", "port", "military", "depot", "garages"].includes(lu)) return "industrial";
   if (["commercial", "retail"].includes(lu)) return "commercial";
   if (lu === "residential") return "residential";

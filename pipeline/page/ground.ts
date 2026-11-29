@@ -15,7 +15,7 @@ export interface Feature { k: string; r?: P2[][]; l?: P2[]; w?: number; o?: 1; n
 interface Objects { b: Array<[P2[], number, number, number | null]>; t: Array<[number, number, number, number, number?]>; s?: Array<[number, number, number, number, number?]> }
 
 const FILL: Record<string, string> = {
-  residential: "#dcd5c6", commercial: "#dfdbd2", industrial: "#cfcbc2", railyard: "#cfcbc2", campus: "#e1dacb",
+  residential: "#dcd5c6", commercial: "#dfdbd2", industrial: "#cfcbc2", military: "#cfcbc2", railyard: "#cfcbc2", campus: "#e1dacb",
   farm: "#c9cd8c", dirt: "#d2b98f", construction: "#cdb894", cemetery: "#b2c798",
   park: "#9dcb6c", wood: "#73a851", scrub: "#adbb7b", sand: "#eedbab", pitch: "#6db35a", track: "#c97a5c",
   playground: "#dccba1", parking: "#bebcb7", paving: "#e6e0d4", water: "#3f95c2", pool: "#5ccbe6",
@@ -31,7 +31,7 @@ const FIELD = ["#d8c983", "#a9c26a", "#b8cf7f", "#bcc48c", "#e0d66c",
 const NESTED = new Set(["park", "flowerbed", "paving", "gravel"]);
 const BLOOM = ["#e0525e", "#f2c94c", "#f4f1ea", "#c86bb0"];
 /** paint order of area kinds: broad landuse first, details on top */
-const AREA_ORDER = ["residential", "commercial", "industrial", "railyard", "campus", "lawn", "farm", "meadow", "orchard", "vineyard", "allotments",
+const AREA_ORDER = ["residential", "commercial", "industrial", "military", "railyard", "campus", "lawn", "farm", "meadow", "orchard", "vineyard", "allotments",
   "dirt", "construction", "cemetery", "scrub", "wood", "park", "flowerbed", "fairway", "green", "bunker", "airgrass", "tarmac", "sand", "parking", "paving", "gravel", "pitch", "track", "playground", "sandpit", "playpad", "drybasin", "water", "wastewater", "pool"];
 /** rubber safety surface under playground equipment: red-brown, green, blue (v) */
 const PADS = ["#b8604c", "#5f9c4c", "#557fb5"];
@@ -128,6 +128,44 @@ function grassTexture(): HTMLCanvasElement {
   }
   g.putImageData(img, 0, 0);
   return (grassTile = c);
+}
+
+/** industrial yards as concrete (preset concreteYards): a lighter, neutral slab floor under the concrete texture */
+let concrete = false;
+export function enableConcrete() { concrete = true; }
+const CONCRETE = "#cbc4bf";
+let concreteTile: HTMLCanvasElement | null = null;
+/**
+ * The concrete overlay, 480 px square (72 m at the ground's 0.15 m), drawn over industrial landuse: soft mottling
+ * about 9 m and 3 m across (value noise that wraps round), a grain of 0.3 and 0.6 m and a few faint stains. No slab joints: a
+ * grid that is not square to the halls and streets around it reads as a mistake.
+ */
+function concreteTexture(): HTMLCanvasElement {
+  if (concreteTile) return concreteTile;
+  const N = 480, c = document.createElement("canvas");
+  c.width = c.height = N;
+  const g = c.getContext("2d")!, img = g.createImageData(N, N);
+  const hash = (i: number, j: number, s: number) => { const h = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); };
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const noise = (x: number, y: number, cells: number, seed: number) => {
+    const fx = (x / N) * cells, fy = (y / N) * cells, i = Math.floor(fx), j = Math.floor(fy), u = ease(fx - i), v = ease(fy - j);
+    const h = (a: number, b: number) => hash(a % cells, b % cells, seed);
+    return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
+  };
+  const stains = Array.from({ length: 7 }, (_, k) => [hash(k, 1, 9) * N, hash(k, 2, 9) * N, 6 + hash(k, 3, 9) * 14]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const q = (y * N + x) * 4;
+    let n = 0.22 * (noise(x, y, 8, 4) - 0.5) + 0.14 * (noise(x, y, 24, 5) - 0.5) + 0.24 * (hash(x >> 1, y >> 1, 7) - 0.5) + 0.1 * (hash(x >> 2, y >> 2, 8) - 0.5); // grain in 2 and 4 px cells: finer is lost when the render samples the ground down
+    for (const [cx, cy, r] of stains) {
+      const dx = Math.min(Math.abs(x - cx), N - Math.abs(x - cx)), dy = Math.min(Math.abs(y - cy), N - Math.abs(y - cy)), d = Math.hypot(dx, dy * 1.6) / r;
+      if (d < 1) n -= 0.06 * (1 - d * d);
+    }
+    const a = Math.min(0.24, Math.abs(n) * 0.7), dark = n < 0;
+    img.data[q] = dark ? 70 : 255; img.data[q + 1] = dark ? 68 : 252; img.data[q + 2] = dark ? 66 : 248;
+    img.data[q + 3] = Math.round(a * 255);
+  }
+  g.putImageData(img, 0, 0);
+  return (concreteTile = c);
 }
 
 /** construction sites (preset constructionSites): the pads, pits and haul roads of each site's plan (page/sites.ts) */
@@ -232,6 +270,16 @@ export function drawGround(
     path(f.r!); ctx.fillStyle = k === "playpad" ? PADS[f.v ?? 0] : water && k === "water" ? "#3786b5" : (k === "farm" || k === "meadow") && f.v !== undefined ? FIELD[f.v] ?? FILL_[k] : k === "cemetery" && f.g ? GRAVE_LAWN : k === "parking" && styled && pathInk ? "#a3a29f" : FILL_[k]; // pathInk: lots as mid-grey asphalt, so the stall lines read
     if (k === "railyard" && styled) ctx.fillStyle = yardGravel ??= gravelPattern(mpt, "#c2bcb0", "#aaa499", "#d4cfc4"); // lighter than the beds
     ctx.fill("evenodd");
+    if (k === "industrial" && concrete) { // preset concreteYards: fixed to the map, so it continues across tiles
+      ctx.fillStyle = CONCRETE; ctx.fill("evenodd");
+      ctx.save(); ctx.clip("evenodd");
+      const pattern = ctx.createPattern(concreteTexture(), "repeat")!;
+      pattern.setTransform(new DOMMatrix().scale(mpt));
+      const [bx0, by0, bx1, by1] = bounds(f.r!), ax = Math.max(bx0, x0), ay = Math.max(by0, y0);
+      ctx.fillStyle = pattern;
+      ctx.fillRect(ax, ay, Math.min(bx1, x1) - ax, Math.min(by1, y1) - ay);
+      ctx.restore();
+    }
     if (k === "construction" && sites) { // the site's plan (sites.ts): earth patches, pads, pits, haul roads; a fence round it
       const plan = sitePlan(f);
       ctx.save(); ctx.clip("evenodd");
