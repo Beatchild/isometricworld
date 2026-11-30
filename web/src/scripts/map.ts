@@ -630,7 +630,7 @@ const licenceCredits = [
       `<a href="https://opendata.stuttgart.de/dataset/luftbilder-2021">Luftbilder: Landeshauptstadt Stuttgart</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (verändert)`,
       // the painted landmarks' reference photos (CC BY authors named; all of them in ATTRIBUTION.md)
       `Landmarks after <a href="https://github.com/krasun/isometricworld/blob/main/ATTRIBUTION.md">Wikimedia Commons photos</a> by J. Herzog, A. Praefcke, F. König, Enslin et al. (CC BY, verändert)`,
-      `Porscheplatz sculpture after a <a href="https://commons.wikimedia.org/wiki/File:Porscheplatz_Skulptur_Stuttgart_3.jpg">photo by RudolfSimon</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, verändert); those tiles are CC BY-SA 4.0`]
+      `Porscheplatz sculpture after a <a href="https://commons.wikimedia.org/wiki/File:Drei_wei%C3%9Fe_911er_jagen_in_den_Himmel,_Kunstwerk_vom_indischen_K%C3%BCnstler_Gerry_Judah_-_panoramio.jpg">photo by qwesy qwesy</a> (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, verändert)`]
     : REGION === "zagreb" // Otvorena dozvola: source, date of its last change, link, change notice
       ? [`<a href="https://data.zagreb.hr/dataset/zg3d-2022-3d-model-gz">Grad Zagreb, ZG3D 2022</a> (7. 5. 2025.)`,
         `<a href="https://data.gov.hr/otvorena-dozvola">Otvorena dozvola</a>, izmijenjeno`]

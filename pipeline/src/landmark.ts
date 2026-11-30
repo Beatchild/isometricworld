@@ -7,7 +7,7 @@
  *       [--style reference-simple.png] [--ref data/raw/photos/<dir>/<file>]…
  *       → landmark-<name>/art.png: frame (global art px, 3:2 or 2:3) painted at 1536×1024 (1024×1536) from pipeline/landmarks/<name>/overview.txt.
  *         --base paint: edit the area's existing painting (outside the landmark stays pixel-identical); render: paint the
- *         3D render. --aerial adds the draped orthophoto (true shape; aerial.ts --source, city is sharper). --ref (overview and edit): open-licence photos (PD/CC0/CC BY; CC BY-SA only with the tiles it touches marked CC BY-SA in ATTRIBUTION.md).
+ *         3D render. --aerial adds the draped orthophoto (true shape; aerial.ts --source, city is sharper). --ref (overview and edit): open-licence photos (PD/CC0/CC BY only).
  *   … <area> <name> edit <prompt.txt> [--box x0,y0,x1,y1]
  *       → Codex edits art.png. Codex redraws the WHOLE image (it dropped a footbridge once), so --box pastes only that
  *         box (art px of the 1536×1024 image, 8 px feather) into art.png. The previous art is kept as art-<n>.png.

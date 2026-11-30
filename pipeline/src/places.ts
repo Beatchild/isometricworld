@@ -227,7 +227,7 @@ export const REGIONS: Record<string, Region> = {
       "Luftbilder: Landeshauptstadt Stuttgart, Stadtmessungsamt, CC BY 4.0; LGL DOP20 (verändert) · Centre painted with AI",
       // reference photos of the painted landmarks (ATTRIBUTION.md): the CC BY authors are named
       "Landmarks painted after Wikimedia Commons photos by J. Herzog, A. Praefcke, F. König, Enslin et al. (CC BY; verändert)",
-      "Porscheplatz sculpture painted after a photo by RudolfSimon (CC BY-SA 4.0; verändert), those tiles CC BY-SA 4.0",
+      "Porscheplatz sculpture painted after a photo by qwesy qwesy (CC BY 3.0; verändert)",
     ],
     // Stuttgart Airport (EDDS) runway 25: threshold and true heading from OSM (way 164016757, node 10710079299),
     // threshold ground 359.9 m NHN from LGL DGM1 (+ geoid 48.4). Planes come in from the east over the faded

@@ -82,6 +82,8 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
 - `porsche-museum` (stuttgart-north-west, the museum and Gerry Judah's "Inspiration 911" on the Porscheplatz
   roundabout): native frame 25246,-3092,1536,1024, `--base render --aerial --aerial-source city` (aerial-city made
   with `aerial.ts --near 48.83425,9.15268 --radius 1 --source city`). Overview accepted first try (match 0.90, art-1).
-  The sculpture: `edit edit-sculpture.txt --ref data/raw/photos/porsche-911-sculpture/Porscheplatz_Skulptur_Stuttgart_3.jpg
-  --box 930,180,1260,620` from art-1 (text-only tries art-4, art-5 were wrong in shape). The ref is CC BY-SA 4.0: the
-  tiles this cut-out touches are CC BY-SA 4.0 (ATTRIBUTION.md). Key 8.6 %.
+  The sculpture: `edit edit-sculpture.txt --ref data/raw/photos/porsche-911-sculpture-ccby/sculpture-left.jpg
+  --box 930,180,1260,620` from art-1 (text-only tries art-4, art-5 were wrong in shape). The ref is a CC BY 3.0 Commons
+  photo (qwesy qwesy), cropped to its left part so the PORSCHE lettering isn't in the input. art-sa.png: an earlier
+  version from a CC BY-SA photo, not used (the map stays CC BY). Smaller tries (art-ccby2 and a rescale) looked worse:
+  kept the full height (art-ccby1 = art). Key 8.9 %.

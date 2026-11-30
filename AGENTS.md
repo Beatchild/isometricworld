@@ -175,7 +175,7 @@ the render itself (flat massing and aerial photos were both rejected).
   massing gets painted literally). `npm run landmark -- <area> <name> overview|edit|key`
   (`pipeline/src/landmark.ts`, prompts and the recipe of each in `pipeline/landmarks/`): one coherent painting,
   reviewed with the user, box edits, then a magenta chroma-key cut-out as the mask; `cutout.ts` composes it,
-  export keeps traffic off it. Reference photos: open licence only (PD/CC0/CC BY as images; CC BY-SA as text, or as an image only with the tiles it touches marked CC BY-SA in ATTRIBUTION.md, as the Porsche Museum),
+  export keeps traffic off it. Reference photos: open licence only (PD/CC0/CC BY as images, CC BY-SA as text),
   credited in `ATTRIBUTION.md`.
 - **From aerial photos**: where an open orthophoto exists, drape it with `aerial.ts` and paint with
   `--aerial <source> --aerial-input` (README "Stuttgart"); credit the photos like any source. Use `--tag` for
