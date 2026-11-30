@@ -210,6 +210,11 @@ npm run deploy                                 # after every publish: pages bake
 
 One area from `ground` to `export` takes ~15 min; a whole city overnight. After a change to scene or render
 code, rebuild per area, not the region at once. `--parts` (README "Fixing a few buildings") keeps a fix small.
+`npm run rebuild -- <region | areas…> [--from scene] [--canary <area>] [--at lat,lon;…]` does it in that order: the
+canary area first, exported and screenshotted on the dev server (look before the rest is done), then the others; it
+stops when render finds nothing to redraw or export encodes nothing. `render` redraws tiles older than their
+`ground/`/`scene` files by itself; `--force` only after a change to the renderer's code (`page/`, `renderer.ts`).
+Before calling a rebuild done, look at tiles, not only at world.json.
 
 ### 7. Check
 
