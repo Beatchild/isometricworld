@@ -70,6 +70,9 @@ export interface Region {
    * the dark page, on by default where set (edgeclouds.ts; the cloud button, C or `?edgeclouds` switch them on any region).
    */
   effects?: { fly?: boolean; clouds?: boolean; search?: boolean; edgeClouds?: boolean };
+  /** AVIF encoder for the region's tiles (export.ts; default quality 50, effort 4). Changing it re-encodes and
+   *  re-uploads every tile of the region. */
+  avif?: { quality: number; effort: number };
   /**
    * Life on the map (web/src/scripts). `vehicles: "detailed"`: cars drawn as body and cabin with windows and
    * lights (hatchbacks, saloons, SUVs, vans), buses with their window band, shadows cast like the render's
@@ -283,6 +286,7 @@ export const REGIONS: Record<string, Region> = {
       ],
     },
     osmExtract: "https://download.geofabrik.de/europe/germany/baden-wuerttemberg/stuttgart-regbez-latest.osm.pbf",
+    avif: { quality: 56, effort: 2 }, // ~8× faster encodes, same PSNR as the default (export.ts)
     geoidM: 48.4, // EGM2008 at Schlossplatz (GeographicLib GeoidEval: 48.373 m)
     groundH: 300, // Kessel floor ~245 m NHN + geoid
     heightBase: 250, // valley ~250 m, Fernsehturm top ~750 m ellipsoid: 150…805 m fits
