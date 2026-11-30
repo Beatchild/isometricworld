@@ -618,7 +618,7 @@ viewer.addOnceHandler("open", () => {
   });
 });
 
-document.getElementById("credits")!.innerHTML = [
+document.getElementById("credits")!.innerHTML = `<div class="lines">${[
   `© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`,
   // the region's own data sources
   ...(REGION === "stuttgart"
@@ -652,4 +652,10 @@ document.getElementById("credits")!.innerHTML = [
         ? `Made by <a href="https://maciek.cloud/">Maciek Chmura</a> with <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`
         : `Made by <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`,
 // each credit stays on one line; the separator rides at the end of the previous one so no line starts with "·"
-].map((c, i, all) => `<span class="credit">${c}${i < all.length - 1 ? " ·" : ""}</span>`).join(" ");
+].map((c, i, all) => `<span class="credit">${c}${i < all.length - 1 ? " ·" : ""}</span>`).join(" ")}</div>`;
+// touch screens have no hover: a tap on the bar (not on a link) pulls the rest up or down; a tap on the map closes it
+{
+  const credits = document.getElementById("credits")!;
+  credits.addEventListener("click", (e) => { if (!(e.target as Element).closest("a")) credits.classList.toggle("open"); });
+  document.addEventListener("pointerdown", (e) => { if (!credits.contains(e.target as Node)) credits.classList.remove("open"); });
+}

@@ -86,6 +86,7 @@ const devServerUrl = () => ({
 // https://astro.build/config
 export default defineConfig({
 	integrations: [cityRedirects(), devServerUrl()],
+	devToolbar: { enabled: false }, // nothing in it for a full-screen map; it covered the credits
 	site: process.env.SITE_DOMAIN ? `https://${process.env.SITE_DOMAIN}` : undefined,
 	vite: {
 		// the browser has no process.env: bake the tile origin into the viewer
