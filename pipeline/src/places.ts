@@ -17,7 +17,8 @@ export interface Region {
   origin: { lat: number; lon: number; h: number };
   /** Compass bearing the camera looks toward (pick it diagonal to the main street grid). */
   headingDeg: number;
-  /** OSM country (name:en of the admin_level=2 area) and municipality names (admin_level=8) for the border overlay. */
+  /** OSM country (name:en of the admin_level=2 area) and municipality names (admin_level=8) for the border overlay; "Name@9"
+   *  takes only that name's relation at that admin_level. */
   country: string;
   municipalities: string[];
   /** admin_level values of the border overlay's municipalities (default ["8"]; a city-county like Stuttgart is 6). */
@@ -388,7 +389,7 @@ export const REGIONS: Record<string, Region> = {
       "Putzbrunn", "Neubiberg", "Unterhaching", "Perlacher Forst", "Grünwald", "Pullach im Isartal", "Forstenrieder Park",
       "Neuried", "Planegg", "Gräfelfing", "Germering", "Puchheim", "Gröbenzell", "Olching",
       "Altstadt-Lehel", "Ludwigsvorstadt-Isarvorstadt", "Maxvorstadt", "Schwabing-West", "Au-Haidhausen", "Sendling",
-      "Sendling-Westpark", "Schwanthalerhöhe", "Neuhausen-Nymphenburg", "Moosach", "Milbertshofen-Am Hart",
+      "Sendling-Westpark", "Schwanthalerhöhe", "Neuhausen-Nymphenburg", "Moosach@9", "Milbertshofen-Am Hart",
       "Schwabing-Freimann", "Bogenhausen", "Berg am Laim", "Trudering-Riem", "Ramersdorf-Perlach",
       "Obergiesing-Fasangarten", "Untergiesing-Harlaching", "Thalkirchen-Obersendling-Forstenried-Fürstenried-Solln",
       "Hadern", "Pasing-Obermenzing", "Aubing-Lochhausen-Langwied", "Allach-Untermenzing", "Feldmoching-Hasenbergl", "Laim",
