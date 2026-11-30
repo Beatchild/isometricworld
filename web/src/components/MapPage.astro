@@ -123,7 +123,7 @@ const pageUrl = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), site).href, 
 			body.video #video-credit { display: block; }
 			body.video #credits { display: none; }
 			/* round switches in the top right corner, one under the other in a fixed order: the salt mine (mine.ts),
-			   the biplane (fly.ts) */
+			   the biplane (fly.ts), the clouds around the map (map.ts, edgeclouds.ts) */
 			#corner-buttons { position: fixed; z-index: 10; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
 				display: flex; flex-direction: column; gap: 8px; }
 			#corner-buttons > button { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
@@ -132,6 +132,7 @@ const pageUrl = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), site).href, 
 			#corner-buttons > button:hover { filter: brightness(1.08); }
 			#mine-toggle { order: 2; }
 			#fly-toggle { order: 3; }
+			#clouds-toggle { order: 4; }
 			body.video #corner-buttons { display: none; }
 			/* zoom pill, last in the corner column (map.ts): quiet until hovered */
 			#zoom { order: 9; width: 40px; display: flex; flex-direction: column; align-items: center; border-radius: 20px;
