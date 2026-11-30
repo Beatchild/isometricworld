@@ -11,6 +11,7 @@ import { Foreground, type FgIndex } from "./foreground.ts";
 import type { Mine, MineData } from "./mine.ts";
 import type { Fly } from "./fly.ts";
 import type { Clouds } from "./clouds.ts";
+import type { EdgeClouds } from "./edgeclouds.ts";
 import type { SearchItem } from "./search.ts";
 import { CAMERA, ecefToEnu, llhToEcef, llhToPixel, useRegion } from "../../../pipeline/src/camera.ts";
 import { CITIES, REGIONS } from "../../../pipeline/src/places.ts";
@@ -231,6 +232,40 @@ const effects = REGIONS[REGION]?.effects ?? {};
 // cloud shadows drifting over the map (effects.clouds; clouds.ts)
 let clouds: Clouds | null = null;
 if (effects.clouds) import("./clouds.ts").then(({ Clouds: C }) => { clouds = new C(world.enu2px); Object.assign(window as object, { __clouds: clouds }); });
+// clouds framing the map's edge, a pale sky behind it (edgeclouds.ts): on where the region asks for them (effects.edgeClouds)
+// or with ?edgeclouds; the cloud button in the corner (or C) switches them on any region, remembered in this browser
+let edgeClouds: EdgeClouds | null = null, edgeCloudsOn = false, edgeCloudsLoading: Promise<string> | null = null;
+const cloudsButton = document.createElement("button");
+cloudsButton.id = "clouds-toggle";
+cloudsButton.type = "button";
+cloudsButton.title = cloudsButton.ariaLabel = "Clouds around the map (C)";
+cloudsButton.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">
+  <path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A5.5 5.5 0 0 1 17 8.2a4.2 4.2 0 0 1 .3 8.37V16.6l-.3.02V18.5Z"/></svg>`;
+cloudsButton.addEventListener("click", () => setEdgeClouds(!edgeCloudsOn, true));
+(document.getElementById("corner-buttons") ?? document.body).appendChild(cloudsButton); // MapPage.astro styles and orders them
+function setEdgeClouds(on: boolean, remember: boolean) {
+  edgeCloudsOn = on;
+  cloudsButton.setAttribute("aria-pressed", String(on));
+  if (remember) try { localStorage.setItem("edgeClouds", on ? "on" : "off"); } catch { /* private mode: not remembered */ }
+  const mapEl = document.getElementById("map")!;
+  if (!on) { mapEl.style.background = ""; return; }
+  edgeCloudsLoading ??= import("./edgeclouds.ts").then(async ({ EdgeClouds: E, SKY }) => {
+    const L = world.min_zoom, have = mapIndex[L] ?? {}; // the coarsest tiles (already loaded for the first view) give the map's shape
+    const tiles = Object.entries(have).map(([key, v]) => {
+      const [x, y] = key.split("_").map(Number);
+      return { x, y, url: `${BASE}/tiles/map/${L}/${x}/${y}.${EXT}?v=${v}` };
+    });
+    edgeClouds = await E.create(tiles, TS * 2 ** (NZ - L), world.enu2px);
+    return SKY;
+  });
+  edgeCloudsLoading.then((sky) => { if (edgeCloudsOn) mapEl.style.background = sky; });
+}
+{
+  let saved: string | null = null;
+  try { saved = localStorage.getItem("edgeClouds"); } catch { /* none */ }
+  const asked = new URLSearchParams(location.search).has("edgeclouds");
+  setEdgeClouds(asked || (saved ? saved === "on" : !!effects.edgeClouds), false);
+}
 // finding streets and places (effects.search; search.ts)
 if (effects.search && files.search) Promise.all([import("./search.ts"), json<SearchItem[]>(files.search)]).then(([{ Search }, items]) => new Search(items, { go: goTo }));
 let lightAircraft: LightAircraft | null = null, airport: AirportTraffic | null = null, signs: Signs | null = null;
@@ -381,6 +416,12 @@ function frame(t: number) {
   if (clouds && !mine?.underground) { clouds.step(dt); clouds.draw(ctx, k, tx, ty, w, hgt, px); } // over the town, under the sky
   if (cranes && !mine?.underground) { cranes.step(dt); cranes.draw(ctx, toScreen, [0, 0, w, hgt]); } // part of the sites: shown with traffic off too
   if (signs && !mine?.underground) { signs.step(dt); signs.draw(ctx, toScreen, [0, 0, w, hgt]); } // part of the buildings: shown with traffic off too
+  const bordersOn = showBorders || k / dpr < 0.05; // borders appear automatically far out
+  const edge = edgeCloudsOn && !mine?.underground ? edgeClouds : null;
+  if (edge) { // the map's edge, under the birds and planes; the borders run on under the clouds
+    if (bordersOn) drawBorders(dpr);
+    edge.draw(ctx, k, tx, ty, w, hgt, px, dt);
+  }
   if (above) { // sky above everything: parakeets or pigeons, light aircraft, then the airliner
     if (parrots) { parrots.step(dt); parrots.draw(ctx, toScreen, k / dpr, [0, 0, w, hgt]); }
     if (pigeons) { pigeons.step(dt); pigeons.draw(ctx, toScreen, k / dpr, [0, 0, w, hgt]); }
@@ -394,7 +435,7 @@ function frame(t: number) {
   }
   mine?.draw(ctx, toScreen, px, dpr, [0, 0, w, hgt]);
   if (mark && !mine?.underground) drawMark(dpr, t);
-  if (showBorders || k / dpr < 0.05) drawBorders(dpr); // borders appear automatically far out
+  if (bordersOn && !edge) drawBorders(dpr);
   lastT = t;
   requestAnimationFrame(frame);
 }
@@ -439,6 +480,7 @@ window.addEventListener("keydown", (e) => {
   if (key === "t") showTraffic = !showTraffic;
   if (key === "p") togglePhoto();
   if (key === "v") document.body.classList.toggle("video");
+  if (key === "c") setEdgeClouds(!edgeCloudsOn, true);
 });
 if (new URLSearchParams(location.search).has("video")) document.body.classList.add("video");
 
