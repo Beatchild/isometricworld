@@ -1022,7 +1022,7 @@ if (PITCH_MARKINGS) {
   features.push(...s);
   console.log(`  tennis windscreens: ${s.length}`);
 }
-// house gardens: hedges and fences along the property lines of the parcels dwellings stand on (gardens.ts)
+// preset gardens: the buildings of the LoD2 model, read once for the allotments and the house gardens
 if (GARDENS) {
   const dwellings: Array<{ fp: P2[]; fn: string }> = [];
   for (const f of lod2Files(area.bbox)) for (const b of parseLod2(f.xml, area.bbox, region.geoidM)) dwellings.push({ fp: b.footprint, fn: b.fn });
@@ -1030,15 +1030,14 @@ if (GARDENS) {
   const lots = allotmentLayout(features, dwellings.map((d) => d.fp));
   for (const f of lots) features.push(f);
   console.log(`  allotments: ${lots.filter((f) => f.k === "beds").length} plots, ${lots.filter((f) => f.k === "shed").length} sheds`);
-}
-if (GARDENS && existsSync(parcelsFile(name))) {
-  const dwellings: Array<{ fp: P2[]; fn: string }> = [];
-  for (const f of lod2Files(area.bbox)) for (const b of parseLod2(f.xml, area.bbox, region.geoidM)) dwellings.push({ fp: b.footprint, fn: b.fn });
-  const cs = [[S, W], [S, E], [N, W], [N, E]].map(([la, lo]) => toEnu(lo, la));
-  const box = [Math.min(...cs.map((c) => c[0])), Math.min(...cs.map((c) => c[1])), Math.max(...cs.map((c) => c[0])), Math.max(...cs.map((c) => c[1]))];
-  const lines = gardenLines(readJson(parcelsFile(name)).parcels, dwellings, features, toEnu, box);
-  for (const f of lines) features.push(f);
-  console.log(`  gardens: ${lines.filter((f) => f.k === "hedge").length} hedges, ${lines.filter((f) => f.k === "fence").length} fences, ${lines.reduce((q, f) => q + (f.k === "bushes" ? f.g!.length / 5 : 0), 0)} bushes, ${lines.filter((f) => f.k === "gpath").length} front paths`);
+  // house gardens: hedges and fences along the property lines of the parcels dwellings stand on (gardens.ts)
+  if (existsSync(parcelsFile(name))) {
+    const cs = [[S, W], [S, E], [N, W], [N, E]].map(([la, lo]) => toEnu(lo, la));
+    const box = [Math.min(...cs.map((c) => c[0])), Math.min(...cs.map((c) => c[1])), Math.max(...cs.map((c) => c[0])), Math.max(...cs.map((c) => c[1]))];
+    const lines = gardenLines(readJson(parcelsFile(name)).parcels, dwellings, features, toEnu, box);
+    for (const f of lines) features.push(f);
+    console.log(`  gardens: ${lines.filter((f) => f.k === "hedge").length} hedges, ${lines.filter((f) => f.k === "fence").length} fences, ${lines.reduce((q, f) => q + (f.k === "bushes" ? f.g!.length / 5 : 0), 0)} bushes, ${lines.filter((f) => f.k === "gpath").length} front paths`);
+  } else console.log(`  gardens: no ALKIS parcels (run fetch for them): no house gardens`);
 }
 // undeclared farmland (no FIONA field): fields from the ALKIS parcels inside it. Field tracks are parcels of their own,
 // so fields end at the tracks. Württemberg's inherited strips are 10–20 m wide; one farmer works several side by side,

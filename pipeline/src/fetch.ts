@@ -21,8 +21,8 @@
  * data/raw/<area>/ground.json            OSM ground surface: roads/paths, landuse, parks, water,
  *                                        coastline, rail (bbox + margin, drawn onto the terrain)
  * data/raw/dem/*.tif                     Copernicus GLO-30 elevation (1°×1° tiles, AWS open data)
- * data/raw/<area>/alkis-parcels.json         LGL ALKIS parcels (regions with sources "lgl"; alkis.ts)
- * data/raw/<area>/fiona-fields.json          MLR FIONA farm fields and crops (regions with sources "lgl"; fiona.ts)
+ * data/raw/<area>/alkis-parcels.json     LGL ALKIS parcels (sources "lgl" with the presets gardens or crops; alkis.ts)
+ * data/raw/<area>/fiona-fields.json      MLR FIONA farm fields and crops (sources "lgl" with the preset crops; fiona.ts)
  * data/raw/lgl/{dgm1,ndom1,lod2}/*.zip    LGL Baden-Württemberg terrain, surface heights, LoD2 buildings
  *                                        (regions with sources "lgl"; see lgl.ts)
  * data/raw/gugik/                        GUGiK LoD2, LoD1 2024, BDOT10k (per powiat), NMT and NMPT sheets
@@ -118,7 +118,6 @@ if (sources === "lgl") {
   await download("lod2", [s - m, w - m, n + m, e + m]);
   await download("ndom1", [s - m, w - m, n + m, e + m]);
   await download("dgm1", [s - g, w - g, n + g, e + g]);
-  await fetchParcels(name, [s - m, w - m, n + m, e + m]); // ALKIS property lines (preset gardens)
   await fetchFields(name, [s - m, w - m, n + m, e + m]); // FIONA fields and their crops (preset crops)
 }
 if (sources === "gugik") await fetchGugik(REGIONS[area.region].teryt ?? [], area.bbox);
@@ -289,4 +288,17 @@ mkdirSync(join(RAW, "dem"), { recursive: true });
       writeFileSync(file, Buffer.from(await r.arrayBuffer()));
       console.log(`  dem: ${id}`);
     }
+}
+// the look's house gardens and undeclared fields (presets gardens, crops; sources "lgl"): the ALKIS property lines (alkis.ts). Last, so that
+// nothing else waits for them: the LGL serves them from a beta API. Without them fetch ends with an error (a scripted
+// build stops here), but everything else is fetched: ground.ts then lays out no house gardens, and the next fetch
+// asks only for the parcels
+if (sources === "lgl" && STYLED && (STYLE.gardens || STYLE.crops)) {
+  const [s, w, n, e] = area.bbox, m = 0.005; // as the LoD2 buildings: plots just past the edge
+  try {
+    await fetchParcels(name, [s - m, w - m, n + m, e + m]);
+  } catch (err) {
+    console.error(`\n  alkis: no parcels (${(err as Error).message}). Run fetch again later; until then ground lays out no house gardens and no fields on parcels.`);
+    process.exitCode = 1;
+  }
 }

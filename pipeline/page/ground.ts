@@ -370,7 +370,7 @@ export function drawGround(
       ctx.restore();
     }
     if (k === "pitch" && f.v === 1) { ctx.save(); ctx.clip("evenodd"); pitchMarks(ctx, f.r![0]); ctx.restore(); goalShadows(ctx, pitchGoals(f.r![0]), SHADOW_DIR); }
-    if (k === "track" && f.v === 1) { ctx.save(); ctx.clip("evenodd"); trackLanes(ctx, f.r!); ctx.restore(); }
+    else if (k === "track" && f.v === 1) { ctx.save(); ctx.clip("evenodd"); trackLanes(ctx, f.r!); ctx.restore(); }
     else if (k === "pitch" && f.v === 2) { ctx.save(); ctx.clip("evenodd"); tennisMarks(ctx, f.r!, f.s, f.g ?? courtLayout(f.r!), SHADOW_DIR); ctx.restore(); }
     else if (k === "pitch") { ctx.lineWidth = 0.25; ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.stroke(); }
     if ((k === "parking" || k === "pitch") && styled && pathInk) inkedEdge(f.r!); // lots, pitches and courts: ink and inner shadow

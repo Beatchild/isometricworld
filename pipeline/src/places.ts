@@ -66,9 +66,10 @@ export interface Region {
   /**
    * Viewer effects (web/src/scripts): fly, a biplane to fly over the map (fly.ts; a button and F take off and
    * land); clouds, their shadows drifting over the map (clouds.ts); search, a box finding streets and places by
-   * name (search.ts; export.ts writes the index).
+   * name (search.ts; export.ts writes the index); edgeClouds, the map lying in a sea of cloud instead of fading into
+   * the dark page, on by default where set (edgeclouds.ts; the cloud button, C or `?edgeclouds` switch them on any region).
    */
-  effects?: { fly?: boolean; clouds?: boolean; search?: boolean };
+  effects?: { fly?: boolean; clouds?: boolean; search?: boolean; edgeClouds?: boolean };
   /**
    * Life on the map (web/src/scripts). `vehicles: "detailed"`: cars drawn as body and cabin with windows and
    * lights (hatchbacks, saloons, SUVs, vans), buses with their window band, shadows cast like the render's

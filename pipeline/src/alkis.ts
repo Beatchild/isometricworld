@@ -7,7 +7,7 @@
  * Fetched in ~1 km tiles (a tile answers in one page of up to 10 000 parcels; more pages by offset), deduplicated
  * by id, stored as data/raw/<area>/alkis-parcels.json: { parcels: Array<[id, area m², ring lon/lat…]> }.
  *
- *   npx tsx src/alkis.ts <area>      fetch (fetch.ts does it for "lgl" regions)
+ *   npx tsx src/alkis.ts <area>      fetch (fetch.ts does it last, for "lgl" regions with the preset gardens)
  */
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
