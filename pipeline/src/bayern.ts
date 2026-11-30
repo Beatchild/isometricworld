@@ -162,11 +162,22 @@ export async function downloadTrees(bbox: number[]) {
   }
 }
 
-/** A GeoPackage point geometry (header with optional envelope, then WKB Point): its x, y. */
-function gpkgPoint(b: Uint8Array): [number, number] {
+/** The points of a GeoPackage geometry (header with optional envelope, then WKB Point or MultiPoint, 2D or with z): x, y. */
+function gpkgPoints(b: Uint8Array): Array<[number, number]> {
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const env = [0, 32, 48, 48, 64][(b[3] >> 1) & 7] ?? 0, o = 8 + env, le = b[o] === 1;
-  return [v.getFloat64(o + 5, le), v.getFloat64(o + 13, le)];
+  const env = [0, 32, 48, 48, 64][(b[3] >> 1) & 7] ?? 0;
+  const point = (o: number): [number, number] => { const le = b[o] === 1; return [v.getFloat64(o + 5, le), v.getFloat64(o + 13, le)]; };
+  const o = 8 + env, le = b[o] === 1, type = v.getUint32(o + 1, le) % 1000;
+  if (type === 1) return [point(o)];
+  if (type !== 4) return [];
+  // MultiPoint: count, then each point as its own WKB Point (with z: 8 more bytes per point)
+  const n = v.getUint32(o + 5, le), out: Array<[number, number]> = [];
+  for (let i = 0, q = o + 9; i < n; i++) {
+    const dims = v.getUint32(q + 1, b[q] === 1) >= 1000 ? 3 : 2;
+    out.push(point(q));
+    q += 5 + 8 * dims;
+  }
+  return out;
 }
 
 /**
@@ -182,15 +193,18 @@ export async function treeCrowns(bbox: number[], blocked: Array<Array<[number, n
     const file = join(DIR, "trees", url.split("/").pop()!);
     if (!existsSync(file)) { console.log(`  no ${file}: run fetch for the trees`); continue; }
     const db = new DatabaseSync(file, { readOnly: true });
-    const tables = new Set((db.prepare("SELECT table_name FROM gpkg_contents").all() as Array<{ table_name: string }>).map((r) => r.table_name));
-    for (let N = Math.floor(n0 / 1000); N <= Math.floor(n1 / 1000); N++) {
-      const t = `${N}_trees`;
-      if (!tables.has(t)) continue;
-      const rows = db.prepare(`SELECT t.geom AS g, t.baumhoehe AS h FROM "${t}" t JOIN "rtree_${t}_geom" r ON r.id = t.fid
+    // the lots differ: a table per northing km ("5334_trees") or one for the lot ("Baumstandorte"), key fid or id, points or
+    // multipoints; every geometry table is read through its R-tree
+    const layers = db.prepare("SELECT table_name AS t, column_name AS c FROM gpkg_geometry_columns").all() as Array<{ t: string; c: string }>;
+    for (const { t, c } of layers) {
+      const N = /^(\d+)_trees$/.exec(t)?.[1];
+      if (N && (Number(N) < Math.floor(n0 / 1000) || Number(N) > Math.floor(n1 / 1000))) continue; // a km row outside the area
+      const pk = (db.prepare(`PRAGMA table_info("${t}")`).all() as Array<{ name: string; pk: number }>).find((col) => col.pk === 1)?.name ?? "fid";
+      const rows = db.prepare(`SELECT t."${c}" AS g, t.baumhoehe AS h FROM "${t}" t JOIN "rtree_${t}_${c}" r ON r.id = t."${pk}"
         WHERE r.maxx >= ? AND r.minx <= ? AND r.maxy >= ? AND r.miny <= ?`).all(e0, e1, n0, n1) as Array<{ g: Uint8Array; h: number }>;
-      for (const { g, h } of rows) {
-        const [e, n] = gpkgPoint(g), k = `${e.toFixed(1)}_${n.toFixed(1)}`;
-        if (!(h > 0) || seen.has(k)) continue; // neighbouring lots may share their edge trees
+      for (const { g, h } of rows) for (const [e, n] of gpkgPoints(g)) {
+        const k = `${e.toFixed(1)}_${n.toFixed(1)}`;
+        if (!(h > 0) || seen.has(k) || e < e0 || e > e1 || n < n0 || n > n1) continue; // neighbouring lots may share their edge trees
         seen.add(k);
         out.push({ e, n, r: 0, h });
       }
