@@ -517,10 +517,13 @@ if (preview) {
 }
 
 // Opening view, first match wins:
-//   #@x,y,zoom          deep link (global art px, viewer zoom), kept up to date while you pan
+//   #@x,y,Zx            deep link (global art px, Z art px per screen px: the same view in any window), kept up to
+//                       date while you pan; #@x,y,zoom without the x (older links) is OpenSeadragon's viewport zoom
 //   ?at=lat,lon[,km]    a place, with the screen width in km (default 1.5)
 //   #metro              the whole region with borders
 //   otherwise           the page's city (centre + width from places.ts)
+/** the hash this page last wrote (replaceState fires no hashchange, but keep it to tell links from our own updates) */
+let written = "";
 viewer.addOnceHandler("open", () => {
   base().addOnceHandler("fully-loaded-change", () => { loadAnimations(); hidePreview(false); }); // first view's tiles are drawn
   const [[y0, x0], [y1, x1]] = world.bounds;
@@ -533,7 +536,16 @@ viewer.addOnceHandler("open", () => {
   const fitZoom = Math.min(1 / (metro.width * 1.1), (vpw.y / vpw.x) / (metro.height * 1.1));
   Object.assign(viewer.viewport, { minZoomLevel: fitZoom }); // runtime option, missing from typings
 
-  const at = location.hash.match(/^#@(-?[\d.]+),(-?[\d.]+),([\d.]+)$/);
+  /** a #@ deep link: pan and zoom there; false when the hash is none */
+  const goHash = () => {
+    const at = location.hash.match(/^#@(-?[\d.]+),(-?[\d.]+),([\d.]+)(x?)$/);
+    if (!at) return false;
+    viewer.viewport.panTo(globalToViewport(Number(at[1]), Number(at[2])), true);
+    viewer.viewport.zoomTo(at[4] ? base().imageToViewportZoom(Number(at[3])) : Number(at[3]), undefined, true);
+    return true;
+  };
+  // a link pasted into the open page changes only the hash
+  window.addEventListener("hashchange", () => { if (location.hash !== written) goHash(); });
   const ll = new URLSearchParams(location.search).get("at")?.split(",").map(Number);
   /** centre on lat/lon with `widthM` metres across the screen */
   const show = (lat: number, lon: number, widthM: number) => {
@@ -541,9 +553,8 @@ viewer.addOnceHandler("open", () => {
     vp.zoomTo(base().getContentSize().x / (widthM / CAMERA.mpp), undefined, true);
     vp.panTo(globalToViewport(x, y), true);
   };
-  if (at) {
-    viewer.viewport.panTo(globalToViewport(Number(at[1]), Number(at[2])), true);
-    viewer.viewport.zoomTo(Number(at[3]), undefined, true);
+  if (goHash()) {
+    // the deep link's view
   } else if (ll && ll.length >= 2 && ll.slice(0, 3).every(Number.isFinite)) {
     show(ll[0], ll[1], (ll[2] ?? 1.5) * 1000);
   } else if (location.hash === "#metro") {
@@ -557,7 +568,8 @@ viewer.addOnceHandler("open", () => {
     if (viewer.viewport.getZoom() <= fitZoom * 1.03) viewer.viewport.panTo(metro.getCenter());
     if (location.hash === "#metro") return;
     const c = base().viewportToImageCoordinates(viewer.viewport.getCenter(true));
-    history.replaceState(null, "", `#@${Math.round(c.x + ox)},${Math.round(c.y + oy)},${viewer.viewport.getZoom(true).toFixed(2)}`);
+    written = `#@${Math.round(c.x + ox)},${Math.round(c.y + oy)},${Number(base().viewportToImageZoom(viewer.viewport.getZoom(true)).toPrecision(3))}x`;
+    history.replaceState(null, "", written);
   });
 });
 
