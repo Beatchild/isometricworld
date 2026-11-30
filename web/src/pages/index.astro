@@ -62,6 +62,12 @@ const cards = [...Object.entries(CITIES).map(([slug, c]) => {
 }), ...EXTERNAL.map((c) => ({ ...c, external: true }))] as { href: string; external?: boolean; slug: string; title: string; country: string;
   image: string; lqip?: string; people: Link[]; sources: Link[]; painted: boolean }[];
 const host = (href: string) => new URL(href).host;
+// makers' links say where the visit came from: the card of which city
+const utm = (href: string, city: string) => {
+  const u = new URL(href);
+  u.search = new URLSearchParams({ utm_source: "isometriccity.com", utm_medium: "referral", utm_campaign: "made-by", utm_content: `card-${city}` }).toString();
+  return u.href;
+};
 
 // A to Z by city name; the search matches the name, the country and the makers, accents ignored
 const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l").replace(/Ł/g, "L").toLowerCase();
@@ -115,7 +121,7 @@ const ogImage = new URL("/og/index.jpg", site).href;
 						<p class="country">{c.country}</p>
 						{c.external && <p class="site">On <a href={c.href} target="_blank" rel="noopener">{host(c.href)}</a>, a separate site built with this project</p>}
 						{c.people.length > 0 && (
-							<p class="made">Made by {c.people.map((p, i) => <>{i > 0 && (i === c.people.length - 1 ? " with " : ", ")}{p.href ? <a href={p.href}>{p.text}</a> : p.text}</>)}</p>
+							<p class="made">Made by {c.people.map((p, i) => <>{i > 0 && (i === c.people.length - 1 ? " with " : ", ")}{p.href ? <a href={utm(p.href, c.slug)}>{p.text}</a> : p.text}</>)}</p>
 						)}
 						<ul class="sources">
 							{c.sources.map((s) => <li>{s.href ? <a href={s.href}>{s.text}</a> : s.text}</li>)}

@@ -641,6 +641,13 @@ const licenceCredits = [
   // painted regions say so (their credits in places.ts carry the label for clips too)
   ...(REGIONS[REGION].credits.some((c) => /painted with ai/i.test(c)) ? ["Painted with AI"] : []),
 ];
+// makers' links say where the visit came from: the map credits of which city
+const maker = (href: string, name: string) => {
+  const u = new URL(href);
+  u.search = new URLSearchParams({ utm_source: "isometriccity.com", utm_medium: "referral", utm_campaign: "made-by",
+    utm_content: `credits-${document.body.dataset.city || REGION}` }).toString();
+  return `<a href="${u.href}">${name}</a>`;
+};
 const moreCredits = [
   // the salt mine's levels (mine.ts): Hondius's 1645 plan; the facts' sources are listed in the mine panel.
   // Every city of the region can open the mine (Kraków too), so every one credits it
@@ -648,14 +655,14 @@ const moreCredits = [
   // the method to recreate the derived database (ODbL) and the code
   `<a href="https://github.com/krasun/isometricworld">Source</a>`,
   REGION === "stuttgart" // the Stuttgart region was built by Lukas Hermann
-    ? `Made by <a href="https://lukashermann.dev/">Lukas Hermann</a> with <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`
+    ? `Made by ${maker("https://lukashermann.dev/", "Lukas Hermann")} with ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`
     : REGION === "zagreb" // the Zagreb region was built by Andrej Šimunaj (ZeroPointStudio)
-      ? `Made by <a href="https://zeropointstudio.io">Andrej Šimunaj</a> with <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`
+      ? `Made by ${maker("https://zeropointstudio.io", "Andrej Šimunaj")} with ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`
       : REGION === "wieliczka" && document.body.dataset.city === "krakow" // Kraków, a city of the Wieliczka region, by Piotr Kulpiński
-        ? `Made by <a href="https://kulpinski.dev">Piotr Kulpiński</a> with <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`
+        ? `Made by ${maker("https://kulpinski.dev", "Piotr Kulpiński")} with ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`
       : REGION === "wieliczka" // the Wieliczka region was built by Maciek Chmura
-        ? `Made by <a href="https://maciek.cloud/">Maciek Chmura</a> with <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`
-        : `Made by <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`,
+        ? `Made by ${maker("https://maciek.cloud/", "Maciek Chmura")} with ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`
+        : `Made by ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`,
 ];
 // each credit stays on one line; the separator rides at the end of the previous one so no line starts with "·"
 document.getElementById("credits")!.innerHTML = `<div class="always">${creditLine(licenceCredits)}</div><div class="lines">${creditLine(moreCredits)}</div>`;
