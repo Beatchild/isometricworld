@@ -108,6 +108,20 @@ export interface StylePreset {
   /** Football pitches (OSM leisure=pitch, sport=soccer) marked out (page/ground.ts): touchlines, halfway line, centre
    *  circle, penalty and goal areas, spots, arcs and goals, scaled to the pitch, over mowing stripes. */
   pitchMarkings: boolean;
+  /** Industrial landuse as concrete yards (page/ground.ts): a neutral grey floor with a fine grain, soft mottling and
+   *  faint stains, as AI repaints draw yards (no slab joints). */
+  concreteYards: boolean;
+  /** Industrial yards (src/yards.ts, sprites in renderer.ts): lorries backed onto the halls, a forklift, blocks of
+   *  pallets, mesh cages, racks, pipes, cable drums and skips on the concrete, square to the halls with aisles. */
+  industrialYards: boolean;
+  /** Farm fields by what grows on them in mid-July (FIONA, regions with sources "lgl"; ground.ts, page/ground.ts):
+   *  golden or harvested cereals, maize, beet, potatoes, vegetable beds, leys, meadows, vines down the fall line,
+   *  orchards, each with its own rows along the field's long side. */
+  crops: boolean;
+  /** Generic grass (the open ground, lawns, meadows, gardens, allotments) as a calm grass texture tinted to sit with the
+   *  crop fields (style/textures/grass-soft.png, page/crops.ts softGrass); parks, orchards, scrub and cemeteries keep
+   *  their own colour with the grain faintly over it. Off: flat fills. */
+  softGrass: boolean;
   /** Cemeteries (OSM landuse=cemetery, amenity=grave_yard) filled with rows of graves (page/ground.ts): planted beds
    *  with a headstone each, aligned to the cemetery's own path grid (ground.ts measures it); paths and trees on top. */
   graves: boolean;
@@ -150,13 +164,13 @@ const PL_HOMES = [
 ];
 
 /** Stuttgart (the first styled region): contact shadows only. */
-const STUTTGART: StylePreset = { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 } };
+const STUTTGART: StylePreset = { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, concreteYards: true, industrialYards: true, crops: true, softGrass: true, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 } };
 
 export const STYLES = {
   /** Stuttgart (the first styled region): contact shadows only. */
   stuttgart: STUTTGART,
   /** Zagreb: Stuttgart's look as it was before parked cars and big roofs (the input its painter repaints). */
-  zagreb: { ...STUTTGART, eaves: null, sawtoothRoofs: 0, parkedCars: false, bigRoofs: false, insetWindows: false, wholeWindows: false, constructionSites: false, pitchMarkings: false, graves: false, pathInk: false, gardens: false, treeShadow: null, bridgeAbutments: false, powerLines: false, richTrees: false, roofDetail: false, waterDetail: false, playgrounds: false, streetLamps: false, bridgeDetail: false, streetDetail: false, creaseInk: 0, eavesShadow: false, flatRoofDetail: false },
+  zagreb: { ...STUTTGART, eaves: null, sawtoothRoofs: 0, parkedCars: false, bigRoofs: false, insetWindows: false, wholeWindows: false, constructionSites: false, pitchMarkings: false, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: false, pathInk: false, gardens: false, treeShadow: null, bridgeAbutments: false, powerLines: false, richTrees: false, roofDetail: false, waterDetail: false, playgrounds: false, streetLamps: false, bridgeDetail: false, streetDetail: false, creaseInk: 0, eavesShadow: false, flatRoofDetail: false },
   /** Polish towns (Wieliczka): cool, soft cast shadows, the shade side of a sunny day. */
   poland: {
     castShadow: [0.60, 0.64, 0.80],
@@ -197,6 +211,10 @@ export const STYLES = {
     wholeWindows: false,
     constructionSites: false,
     pitchMarkings: false,
+    concreteYards: false,
+    industrialYards: false,
+    crops: false,
+    softGrass: false,
     graves: false,
     gardens: false,
     pathInk: false,

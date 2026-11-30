@@ -79,3 +79,11 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   try accepted (match 0.89). Key 5.6 %, cut by hand where it meets the gleisvorfeld gallery's corner: nothing at
   x ≥ 2232, nor its rising leg (x ≥ 2160, y < 482); the unedited key is mask-key.png. Last in cutouts.json, so no
   other painting's fade lies over its end.
+- `porsche-museum` (stuttgart-north-west, the museum and Gerry Judah's "Inspiration 911" on the Porscheplatz
+  roundabout): native frame 25246,-3092,1536,1024, `--base render --aerial --aerial-source city` (aerial-city made
+  with `aerial.ts --near 48.83425,9.15268 --radius 1 --source city`). Overview accepted first try (match 0.90, art-1).
+  The sculpture: `edit edit-sculpture.txt --ref data/raw/photos/porsche-911-sculpture-ccby/sculpture-left.jpg
+  --box 930,180,1260,620` from art-1 (text-only tries art-4, art-5 were wrong in shape). The ref is a CC BY 3.0 Commons
+  photo (qwesy qwesy), cropped to its left part so the PORSCHE lettering isn't in the input. art-sa.png: an earlier
+  version from a CC BY-SA photo, not used (the map stays CC BY). Smaller tries (art-ccby2 and a rescale) looked worse:
+  kept the full height (art-ccby1 = art). Key 8.9 %.

@@ -35,7 +35,8 @@ const DEM: Link = { text: "Copernicus DEM © DLR, Airbus DS" };
 const GUGIK: Link = { text: "Opracowano na podstawie materiałów państwowego zasobu geodezyjnego i kartograficznego (GUGiK, CC BY 4.0)", href: "https://www.geoportal.gov.pl/" };
 const SOURCES: Record<string, Link[]> = {
   "israel-center": [OSM, { text: "Tel Aviv-Yafo Municipality", href: "https://opendatasource.tel-aviv.gov.il/" }, DEM],
-  stuttgart: [OSM, { text: "LGL Baden-Württemberg, dl-de/by-2-0 (verändert)", href: "https://www.lgl-bw.de" }, DEM],
+  stuttgart: [OSM, { text: "LGL Baden-Württemberg, dl-de/by-2-0 (verändert)", href: "https://www.lgl-bw.de" },
+    { text: "Datengrundlage: MLR (2025), Datenlizenz Deutschland – Namensnennung – Version 2.0 (verändert)", href: "https://mlr.baden-wuerttemberg.de" }, DEM],
   zagreb: [OSM, { text: "Grad Zagreb, ZG3D 2022 (7. 5. 2025., Otvorena dozvola, izmijenjeno)", href: "https://data.zagreb.hr/dataset/zg3d-2022-3d-model-gz" }, DEM],
   wieliczka: [OSM, GUGIK, DEM,
     { text: "Salt mine: plan by W. Hondius, 1645 (public domain)", href: "https://commons.wikimedia.org/wiki/File:Wieliczka_Salt_Mines_2.jpg" }],

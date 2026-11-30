@@ -7,12 +7,14 @@ import * as THREE from "three";
 import { CAMERA, axes, ecefToEnu, llhToEcef, tileCamera, useRegion } from "../src/camera.ts";
 import { REGIONS } from "../src/places.ts";
 import { styleOf } from "../src/styles.ts";
-import { drawGround, enableSites, type Feature } from "./ground.ts";
+import { drawGround, enableConcrete, enableSites, type Feature } from "./ground.ts";
 import { setSiteBlockers, sitePlan, type Crane } from "./sites.ts";
 import { richBushes, richTrees } from "./trees.ts";
 import { carried, deckHeight } from "../src/bridges.ts";
 import { MINE_CAP, drawMineCap, drawMineFloor, flatMaterial, mineObjects, mineVisible, preloadMine, type MineFeature } from "./mine.ts";
 import { ZG_SPECIES } from "../src/species.ts";
+import { loadCropTextures, loadSoftGrass } from "./crops.ts";
+import { FIELD_KIND0, YARD_KINDS, YARD_SIZES, type YardItem } from "../src/yards.ts";
 
 const params = new URLSearchParams(location.search);
 const REGION = params.get("region") ?? "israel-center";
@@ -185,8 +187,10 @@ function buildGround(tx: number, ty: number, data?: TileObjects) {
   drawGround(ctx, bridges.length ? visible.filter((f) => !bridges.includes(f)) : visible, [x0, y0, x1, y1], GROUND_MPT, SHADOWS ? { b: [], t: [] } : shadows, ground, STYLED ? SHADOW : undefined, STYLED && STYLE.lawns, false, STYLED && STYLE.waterDetail, STYLED && STYLE.repaint, STYLED && STYLE.pathInk, STYLED ? STYLE.treeShadow : null);
   buildDecks(ctx, bridges, [x0, y0, x1, y1], w, h, visible.filter((f) => !f.b && f.l && (f.k === "rail" || ["highway", "street", "lane", "dirtroad"].includes(f.k))));
   if (STYLED) deckShadows(ctx, data);
+  if (YARDS) yardShadows(ctx, data?.y ?? []);
   groundTexture.needsUpdate = true;
   if (SITES) buildSites(visible.filter((f) => f.k === "construction"), [x0, y0, x1, y1], w, h);
+  if (YARDS) buildYards(data?.y ?? []);
   // terrain mesh: 5 m grid draped on the terrain, UVs into the canvas
   const step = Math.min(5, meta.step), nx = Math.ceil((x1 - x0) / step) + 1, ny = Math.ceil((y1 - y0) / step) + 1;
   const pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx: number[] = [];
@@ -510,6 +514,8 @@ export interface TileObjects {
   s?: Array<[number, number, number, number, number?]>; // bushes and hedges: x, y, radius, top (preset bushes), bloom (preset gardens)
   /** LoD2 meshes: style, roof kind, roof xyz[], wall (xyz, along, above base)[], footprint, height, seed */
   m?: Array<[number, number, number[], number[], P2[], number, number, (number[] | null)?, (number[] | null)?, (number | null)?, number?, number?]>; // … osm roof, osm wall, bare (no roof furniture), storeys, façade flags (scene.ts facadeFlags)
+  /** industrial yard items (preset industrialYards, src/yards.ts): x, y, heading (deg), kind */
+  y?: YardItem[];
 }
 
 /** wall, roof colours per style (see scene.ts): bauhaus, residential, public, tower, shed, modern */
@@ -1070,6 +1076,7 @@ scene.add(objects);
 // come from the turned sheet in the heading closest to theirs on screen. Hillshade damped over the site. Hidden
 // from the height, foreground and shadow passes.
 const SITES = STYLED && STYLE.constructionSites;
+if (STYLED && STYLE.concreteYards) enableConcrete();
 const sites = new THREE.Group(), siteObjects = new THREE.Group();
 sites.add(siteObjects);
 scene.add(sites);
@@ -1171,6 +1178,123 @@ function buildSites(fs: Feature[], [x0, y0, x1, y1]: number[], w: number, h: num
     g.setAttribute("position", new THREE.Float32BufferAttribute(fenceMesh, 3));
     cranes.add(new THREE.Mesh(g, fenceMaterial));
   }
+}
+
+// ---- industrial yards (preset industrialYards) ---------------------------------------------------------------
+// The plan comes with the tile (scene.ts, src/yards.ts); each item a sprite of style/textures/yard-sprites.png (cut from
+// AI drawings over exact box guides, every 10° of heading in the camera's frame) in the heading nearest its own. The
+// quad stands at the item's ground centre, pulled towards the camera until its bottom edge meets the ground (no shift
+// on screen in the orthographic camera), so the ground and whatever stands nearer hide it. Hidden from the height,
+// foreground and shadow passes with the sites; soft footprint shadows on the ground canvas.
+const YARDS = STYLED && (STYLE.industrialYards || STYLE.crops); // the farm fields' machines and bales are drawn the same way
+const yardObjects = new THREE.Group(), DOCK = YARD_KINDS.indexOf("dock");
+sites.add(yardObjects);
+/** sprites per kind: [heading in the camera frame (deg, ccw from camera right), x, y, w, h, anchor x, anchor y] (sheet px) */
+type YardSheet = { tex: THREE.Texture; size: number[]; ppm: number; sprites: Record<string, number[][]>; mat?: THREE.ShaderMaterial };
+/** the yard's sheet (kinds before FIELD_KIND0) and the farm fields' (preset crops) */
+const yardSheets: Array<YardSheet & { kinds: (k: number) => boolean }> = [];
+async function loadYardSheet(file: string, kinds: (k: number) => boolean) {
+  const tex = await sheet(`${file}.png`);
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
+  yardSheets.push({ tex, kinds, ...(await (await fetch(`/textures/${file}.json`)).json()) });
+}
+if (STYLED && STYLE.industrialYards) await loadYardSheet("yard-sprites", (k) => k < FIELD_KIND0);
+if (STYLED && STYLE.crops) await Promise.all([loadYardSheet("field-sprites", (k) => k >= FIELD_KIND0), loadCropTextures()]);
+if (STYLED && STYLE.softGrass) await loadSoftGrass();
+/** a yard sprite writes the depth of the near face of its item's box (YARD_SIZES, turned to its heading): a flat quad
+ *  leans back with the view, and a tall item's top would poke through the wall of a hall behind it */
+const yardMaterial = new THREE.ShaderMaterial({
+  vertexShader: /* glsl */ `
+    attribute vec3 boxC; attribute vec2 boxU; attribute vec3 boxE;
+    varying vec2 vUv; varying vec3 vW; varying vec3 vC; varying vec2 vU; varying vec3 vE;
+    void main() { vUv = uv; vW = position; vC = boxC; vU = boxU; vE = boxE; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D map; uniform vec3 viewDir; uniform mat4 viewProj;
+    varying vec2 vUv; varying vec3 vW; varying vec3 vC; varying vec2 vU; varying vec3 vE;
+    void main() {
+      vec4 c = texture2D(map, vUv); if (c.a < 0.5) discard;
+      // the ray through this pixel in the box's frame (x along the heading, y across, z up from the ground)
+      vec3 p = vW - vC; vec2 n = vec2(-vU.y, vU.x);
+      vec3 o = vec3(dot(p.xy, vU), dot(p.xy, n), p.z), d = vec3(dot(viewDir.xy, vU), dot(viewDir.xy, n), viewDir.z);
+      // depth of the box's face that turns most towards the camera, 0.3 m nearer (the drawings sit in their boxes only
+      // to a few pixels): one plane, so the ink pass (depth creases) outlines only the silhouette, and the whole box lies
+      // behind it, so no part sinks into a wall or the ground behind
+      // and leaning towards the camera at its foot (1.5 m out at the ground), so the ground never covers the bottom row
+      bool side = abs(d.y) >= abs(d.x);
+      float sg = side ? -sign(d.y) : -sign(d.x), a0 = sg * (side ? o.y : o.x), ad = sg * (side ? d.y : d.x), e = side ? vE.y : vE.x;
+      float k = 4.0 / max(vE.z, 1.0), t = (e + 4.3 - a0 - k * o.z) / (ad + k * d.z);
+      vec4 q = viewProj * vec4(vW + viewDir * t, 1.0);
+      gl_FragDepth = q.z / q.w * 0.5 + 0.5;
+      gl_FragColor = vec4(c.rgb, 1.0);
+    }`,
+  uniforms: { map: { value: null as THREE.Texture | null }, viewDir: { value: new THREE.Vector3() }, viewProj: { value: new THREE.Matrix4() } },
+});
+function buildYards(items: YardItem[]) {
+  yardObjects.children.forEach((o: any) => o.geometry?.dispose());
+  yardObjects.clear();
+  for (const s of yardSheets) yardMesh(s, items.filter((it) => s.kinds(it[3])));
+}
+function yardMesh(yardSheet: YardSheet, items: YardItem[]) {
+  if (!items.length) return;
+  const { right: R, up: U, dir: D } = axes(), cam = (Math.atan2(R[1], R[0]) * 180) / Math.PI, { ppm, size: [SW, SH] } = yardSheet;
+  const pos: number[] = [], uv: number[] = [], bc: number[] = [], bu: number[] = [], be: number[] = [];
+  for (const [x, y, heading, kind] of items) {
+    const list = yardSheet.sprites[YARD_KINDS[kind]];
+    if (!list?.length) continue;
+    const yaw = (((heading - cam) % 360) + 360) % 360, off = (a: number) => Math.abs(((a - yaw + 540) % 360) - 180);
+    const [sa, sx, sy, sw, sh, ax, ay] = list.reduce((b, s) => (off(s[0]) < off(b[0]) ? s : b));
+    // the rest of the angle the sprite misses, turned on screen about its ground point (a ground heading's screen angle:
+    // the camera's forward axis foreshortened by the view's pitch), so it runs along its swath or row exactly
+    const scr = (deg: number) => Math.atan2(Math.sin((deg * Math.PI) / 180) * Math.abs(D[2]), Math.cos((deg * Math.PI) / 180));
+    const dr = ((scr(yaw) - scr(sa) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI, cr = Math.cos(dr), sr = Math.sin(dr);
+    const k = (sh - ay) / ppm + 0.05, z = ground(x, y), P = [x - D[0] * k, y - D[1] * k, z - D[2] * k];
+    const c = (a0: number, b0: number) => { const a = a0 * cr - b0 * sr, b = a0 * sr + b0 * cr; return [P[0] + R[0] * a + U[0] * b, P[1] + R[1] * a + U[1] * b, P[2] + R[2] * a + U[2] * b]; };
+    const a0 = -ax / ppm, a1 = (sw - ax) / ppm, b0 = -(sh - ay) / ppm, b1 = ay / ppm;
+    const q = [c(a0, b0), c(a1, b0), c(a1, b1), c(a0, b1)];
+    const u0 = sx / SW, u1 = (sx + sw) / SW, v0 = 1 - (sy + sh) / SH, v1 = 1 - sy / SH, t = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    const [l, w, h] = YARD_SIZES[kind], hr = (heading * Math.PI) / 180;
+    for (const v of [0, 1, 2, 0, 2, 3]) { pos.push(...q[v]); uv.push(...t[v]); bc.push(x, y, z); bu.push(Math.cos(hr), Math.sin(hr)); be.push(l / 2, w / 2, h); }
+  }
+  if (!pos.length) return;
+  const mat = yardSheet.mat ??= yardSheets.length > 1 ? yardMaterial.clone() : yardMaterial; // one per sheet: its own texture
+  mat.uniforms.map.value = yardSheet.tex;
+  mat.uniforms.viewDir.value.set(D[0], D[1], D[2]).normalize();
+  const mesh = spriteMesh(pos, uv, mat);
+  mesh.onBeforeRender = (_r, _s, cam) => { mat.uniforms.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); };
+  mesh.geometry.setAttribute("boxC", new THREE.Float32BufferAttribute(bc, 3));
+  mesh.geometry.setAttribute("boxU", new THREE.Float32BufferAttribute(bu, 2));
+  mesh.geometry.setAttribute("boxE", new THREE.Float32BufferAttribute(be, 3));
+  yardObjects.add(mesh);
+}
+/** each yard item's footprint and a copy nudged away from the sun, softly, onto the ground canvas (ENU metres) */
+function yardShadows(ctx: CanvasRenderingContext2D, items: YardItem[]) {
+  if (!items.length) return;
+  ctx.save();
+  ctx.filter = `blur(${(0.3 / GROUND_MPT).toFixed(1)}px)`;
+  ctx.fillStyle = "rgba(40,40,48,0.32)";
+  ctx.beginPath();
+  for (const [x, y, heading, kind] of items) {
+    if (kind === DOCK) continue;
+    const [l, w, h] = YARD_SIZES[kind], a = (heading * Math.PI) / 180, u = [Math.cos(a), Math.sin(a)], L = Math.min(1.2, h * 0.3);
+    for (const [dx, dy] of [[0, 0], [SHADOW[0] * L, SHADOW[1] * L]]) {
+      const pt = (s: number, t: number): P2 => [x + dx + u[0] * s - u[1] * t, y + dy + u[1] * s + u[0] * t];
+      const ps = [pt(-l / 2, -w / 2), pt(l / 2, -w / 2), pt(l / 2, w / 2), pt(-l / 2, w / 2)];
+      ctx.moveTo(...ps[0]); for (const p of ps.slice(1)) ctx.lineTo(...p); ctx.closePath();
+    }
+  }
+  ctx.fill("nonzero");
+  ctx.restore();
+  // loading doors: two yellow guide lines out from each door, a lorry's width apart
+  ctx.save();
+  ctx.strokeStyle = "#e2b92c"; ctx.lineWidth = 0.18; ctx.lineCap = "butt";
+  ctx.beginPath();
+  for (const [x, y, heading, kind] of items) {
+    if (kind !== DOCK) continue;
+    const a = (heading * Math.PI) / 180, n = [Math.cos(a), Math.sin(a)], e = [-n[1], n[0]];
+    for (const t of [-1.55, 1.55]) { ctx.moveTo(x + n[0] * 0.6 + e[0] * t, y + n[1] * 0.6 + e[1] * t); ctx.lineTo(x + n[0] * 13 + e[0] * t, y + n[1] * 13 + e[1] * t); }
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** the site's mobile fence (as AI repaints draw it): 3.5 m mesh panels between dark posts on orange feet, a rail at the

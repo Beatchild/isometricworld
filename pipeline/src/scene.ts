@@ -30,7 +30,8 @@ import { parkLayout, parkPieces } from "./parking.ts";
 import { barriers } from "./barriers.ts";
 import { type Road, roofsOnPosts, streetFurniture, streetLamps } from "./props.ts";
 import { graves3d } from "./graves.ts";
-import { nets3d } from "./courts.ts";
+import { goals3d, nets3d } from "./courts.ts";
+import { pitchGoals } from "../page/ground.ts";
 import { hedges3d } from "./gardens.ts";
 import { sheds3d } from "./allotments.ts";
 import { roadWidth } from "./roadspec.ts";
@@ -48,6 +49,8 @@ import { DERIVED, RAW, readJson } from "./paths.ts";
 import { REGIONS } from "./places.ts";
 import { fromUtm, toUtm } from "./utm.ts";
 import { zg3dBuildings } from "./zg3d.ts";
+import { fieldStats, planFields } from "./fields.ts";
+import { dockPieces, planYards, YARD_SIZES, type YardFeature, type YardItem } from "./yards.ts";
 
 /** a.push(...b) without spreading: a whole city's hedges or meshes overflow the call stack as arguments */
 function pushAll<T>(a: T[], b: Iterable<T>) { for (const x of b) a.push(x); }
@@ -879,7 +882,7 @@ if (OSM_MESH) {
 console.log(`  tree crowns: ${trees.length}`);
 
 // 4. Bin objects by the render tiles they can appear on (base … top, + margin).
-type Bin = { b: Array<[P2[], number, number, number | null]>; m: unknown[]; t: Array<(typeof trees)[number]>; s?: Array<(typeof shrubs)[number]> };
+type Bin = { b: Array<[P2[], number, number, number | null]>; m: unknown[]; t: Array<(typeof trees)[number]>; s?: Array<(typeof shrubs)[number]>; y?: YardItem[] };
 const bins = new Map<string, Bin>();
 const add = (minx: number, miny: number, maxx: number, maxy: number, fn: (bin: Bin) => void) => {
   for (let ty = Math.floor((miny - 8) / T); ty <= Math.floor((maxy + 8) / T); ty++)
@@ -1400,6 +1403,15 @@ if (STYLED && styleOf(region.style).pitchMarkings) {
     n += f.g.length / 5;
   }
   console.log(`  tennis nets: ${n}`);
+  // and goals on the marked football pitches (the same layout the ground draws: page/ground.ts pitchGoals)
+  let gn = 0;
+  if (existsSync(fp)) for (const f of readJson(fp) as Array<{ k: string; v?: number; r?: P2[][] }>) {
+    if (f.k !== "pitch" || f.v !== 1 || !f.r?.[0]) continue;
+    const g = pitchGoals(f.r[0]);
+    pushAll(meshes, goals3d(g, groundAt).map(fromPiece));
+    gn += g.length / 7;
+  }
+  console.log(`  football goals: ${gn}`);
 }
 // preset barriers: fences, walls, rails (pieces) and hedges (rows of bushes where the surface model found none)
 if (STYLED && styleOf(region.style).barriers && existsSync(join(raw, "osm-barriers.json"))) {
@@ -1434,6 +1446,29 @@ if (region.sources === "zg3d") for (const el of readJson(join(raw, "ground.json"
   const ps = umbrellas(ring, groundAt, u, inside);
   pushAll(meshes, ps.map(fromPiece));
   console.log(`  umbrellas on ${el.tags.name}: ${ps.length ? "placed" : "none fit"}`);
+}
+/** a mesh's roof triangles on the ground: every part of a building, where its footprint is only the largest */
+function roofCover(roof: number[]): P2[][] {
+  const out: P2[][] = [];
+  for (let i = 0; i + 8 < roof.length; i += 9) out.push([[roof[i], roof[i + 1]], [roof[i + 3], roof[i + 4]], [roof[i + 6], roof[i + 7]]]);
+  return out;
+}
+// preset industrialYards: lorries at the docks and stock on the concrete of industrial landuse (yards.ts; sprites, renderer.ts)
+if (STYLED && (styleOf(region.style).industrialYards || styleOf(region.style).crops)) {
+  const t0 = Date.now(), feats = readJson(join(DERIVED, name, "ground", "features.json")) as YardFeature[];
+  const yard = !styleOf(region.style).industrialYards ? [] : planYards(feats.filter((f) => f && typeof f.k === "string"), [...buildings.map((b) => [b.ring, b.h] as [P2[], number]), ...meshes.map((m) => [m.id === "landmark" ? [] : m.footprint, m.height, roofCover(m.roof)] as [P2[], number, P2[][]])], trees.map((t) => [t[0], t[1], t[2]]));
+  pushAll(meshes, dockPieces(yard, groundAt).map(fromPiece));
+  // preset crops: machines, bales and huts on the farm fields (fields.ts), drawn like the yard's sprites
+  const fieldItems = styleOf(region.style).crops ? planFields(feats as Parameters<typeof planFields>[0], trees.map((t) => [t[0], t[1], t[2]])) : [];
+  if (styleOf(region.style).crops) console.log(`  fields: ${fieldStats(fieldItems)}`);
+  yard.push(...fieldItems);
+  for (const it of yard) {
+    const [l, w, h] = YARD_SIZES[it[3]], r = Math.hypot(l, w) / 2, g = groundAt(it[0], it[1]);
+    const ps = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => [g - 1, g + h + 1].map((z) => enuToPixel([it[0] + sx * r, it[1] + sy * r, z]))));
+    add(Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1])), (bin) => (bin.y ??= []).push(it));
+  }
+  const n = (k: number) => yard.filter((it) => it[3] === k).length;
+  console.log(`  industrial yards: ${yard.length} items (${n(9)} loading doors, ${n(0) + n(1)} lorries at them) in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 for (const b of meshes as Mesh[]) {
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
@@ -1475,7 +1510,7 @@ for (const s of shrubs) {
   add(Math.min(a[0], c[0]) - r, Math.min(a[1], c[1]) - r, Math.max(a[0], c[0]) + r, Math.max(a[1], c[1]) + r,
     (bin) => (bin.s ??= []).push(s.map((v) => Math.round(v! * 10) / 10) as (typeof shrubs)[number]));
 }
-for (const [k, v] of bins) writeFileSync(join(out, `${k}.json`), JSON.stringify(v.m.length ? v : { b: v.b, t: v.t, ...(v.s ? { s: v.s } : {}) }));
+for (const [k, v] of bins) writeFileSync(join(out, `${k}.json`), JSON.stringify(v.m.length ? v : { b: v.b, t: v.t, ...(v.s ? { s: v.s } : {}), ...(v.y ? { y: v.y } : {}) }));
 console.log(`  ${bins.size} tile bins -> ${out}`);
 if (region.sources === "tlv") writeFileSync(join(DERIVED, name, "osm-parts.json"), JSON.stringify(swapped, null, 1));
 if (!existsSync(join(DERIVED, name))) mkdirSync(join(DERIVED, name), { recursive: true });

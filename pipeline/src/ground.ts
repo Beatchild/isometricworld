@@ -19,6 +19,7 @@
 import { bridgeEnds, carried, isBridge, type GraphWay } from "./bridges.ts";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import polygonClipping from "polygon-clipping";
 import sharp from "sharp";
 import { openArea } from "./areas.ts";
 import { ecefToEnu, enuToLlh, llhToEcef } from "./camera.ts";
@@ -35,6 +36,9 @@ import { ROAD, isOneway, roadWidth } from "./roadspec.ts";
 import { styleOf } from "./styles.ts";
 import { zg3dBases } from "./zg3d.ts";
 import { parcelsFile } from "./alkis.ts";
+import { fieldsFile, type Fields } from "./fiona.ts";
+import { cropLook } from "../page/crops.ts";
+import { CROPS as CROP_NAMES, cropOf } from "./crops.ts";
 import { gardenLines } from "./gardens.ts";
 import { allotmentLayout } from "./allotments.ts";
 import { screenLines } from "./courts.ts";
@@ -76,6 +80,80 @@ const GARDENS = STYLED && styleOf(region.style).gardens && region.sources === "l
 const CLOSED_LINES = STYLED && styleOf(region.style).closedLines;
 /** preset repaint: rail yards and platforms beside open-air track (page/ground.ts draws them) */
 const REPAINT = STYLED && styleOf(region.style).repaint;
+const CONCRETE = STYLED && styleOf(region.style).concreteYards;
+/** Farm fields by crop from FIONA (preset crops, Baden-Württemberg only) */
+const CROPS = STYLED && styleOf(region.style).crops && region.sources === "lgl";
+/** direction (rad) the rows of a field run in: the direction most of its boundary runs in (edges within 7° of each
+ *  other add up by length). A skewed field's rows follow its long sides, not the long axis of its bounding box. */
+function longSide(r: P2[]): number {
+  const e = r.map(([ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return [Math.atan2(by - ay, bx - ax), Math.hypot(bx - ax, by - ay)]; });
+  let best = -1, dir = 0;
+  for (const [a, La] of e) {
+    if (La < 1) continue;
+    let w = 0;
+    for (const [b, L] of e) { const d = Math.abs(Math.sin(a - b)); if (d < 0.12) w += L * (1 - d / 0.12); }
+    if (w > best) { best = w; dir = a; }
+  }
+  return dir;
+}
+/** what undeclared farmland grows, strip by strip (share): mostly grass for the dairy herds, now and then a crop */
+const STRIP_CROPS: Array<[(typeof CROP_NAMES)[number], number]> = [["meadow", 0.55], ["ley", 0.2], ["cereal", 0.17], ["maize", 0.08]];
+/** the part of ring r with t0 ≤ t < t1, t across direction a (rad) */
+function clipBand(r: P2[], a: number, t0: number, t1: number): P2[] {
+  const tOf = ([x, y]: P2) => -x * Math.sin(a) + y * Math.cos(a);
+  const cut = (pts: P2[], keep: (t: number) => boolean, at: number) => {
+    const out: P2[] = [];
+    pts.forEach((p, i) => {
+      const q = pts[(i + 1) % pts.length], tp = tOf(p), tq = tOf(q);
+      if (keep(tp)) out.push(p);
+      if (keep(tp) !== keep(tq)) { const f = (at - tp) / (tq - tp); out.push([p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]); }
+    });
+    return out;
+  };
+  return cut(cut(r, (t) => t >= t0, t0), (t) => t <= t1, t1);
+}
+/** farmland FIONA has no field for (preset crops): strips 30–120 m wide along its long side, each its own crop and
+ *  state (o: 1, no machines: a strip may run under a declared field, which is drawn over it) */
+function farmStrips(r: P2[]): Feature[] {
+  const a = longSide(r), ts = r.map(([x, y]) => -x * Math.sin(a) + y * Math.cos(a)), T0 = Math.min(...ts), T1 = Math.max(...ts);
+  const h = (t: number, k: number) => { const v = Math.sin(t * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const out: Feature[] = [];
+  for (let t = T0; t < T1 - 1;) {
+    let w = 30 + Math.floor(h(t, 1) * 10) * 10;
+    if (T1 - (t + w) < 25) w = T1 - t; // no sliver at the far side
+    const band = clipBand(r, a, t, t + w);
+    if (band.length >= 3) {
+      let u = h(t, 2), crop = STRIP_CROPS[0][0];
+      for (const [c, share] of STRIP_CROPS) { if (u < share) { crop = c; break; } u -= share; }
+      out.push({ k: "crop", r: [band.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100] as P2)], v: CROP_NAMES.indexOf(crop), p: Math.round(a * 1000) / 1000, n: Math.floor(h(t, 3) * 100), o: 1 });
+    }
+    t += w;
+  }
+  return out;
+}
+/** downhill direction (rad) of a parcel: a plane fitted to the terrain inside it; null on flat ground (< 4 %) */
+function fallLine(r: P2[], at: (x: number, y: number) => number): number | null {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const st = Math.max(2, Math.sqrt((x1 - x0) * (y1 - y0)) / 12);
+  let n = 0, sx = 0, sy = 0, sz = 0, sxx = 0, syy = 0, sxy = 0, sxz = 0, syz = 0;
+  for (let y = y0; y <= y1; y += st) for (let x = x0; x <= x1; x += st) {
+    if (!inRing([x, y], r)) continue;
+    const z = at(x, y); if (!Number.isFinite(z)) continue;
+    const dx = x - x0, dy = y - y0;
+    n++; sx += dx; sy += dy; sz += z; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; sxz += dx * z; syz += dy * z;
+  }
+  if (n < 6) return null;
+  const cxx = sxx - sx * sx / n, cyy = syy - sy * sy / n, cxy = sxy - sx * sy / n, cxz = sxz - sx * sz / n, cyz = syz - sy * sz / n, det = cxx * cyy - cxy * cxy;
+  if (Math.abs(det) < 1e-9) return null;
+  const gx = (cxz * cyy - cyz * cxy) / det, gy = (cyz * cxx - cxz * cxy) / det;
+  return Math.hypot(gx, gy) < 0.04 ? null : Math.atan2(-gy, -gx);
+}
+function inRing([x, y]: P2, r: P2[]) {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+  return c;
+}
 /** Preset `parkedCars`: the stall lines of the parking lots (parking.ts; the cars: scene.ts). */
 const PARKED = STYLED && styleOf(region.style).parkedCars;
 const SITES = STYLED && styleOf(region.style).constructionSites;
@@ -280,6 +358,7 @@ function areaKind(t: Record<string, string>): string | null {
   if (["school", "university", "college", "hospital"].includes(am)) return "campus";
   if (t.aeroway === "aerodrome") return "park"; // a small airfield's grass (EDTQ Pattonville is also tagged landuse=military)
   if (REPAINT && lu === "railway") return "railyard"; // preset repaint: light gravel under the darker track beds
+  if (CONCRETE && lu === "military") return "military"; // preset concreteYards: a base is barracks and lawns, not a concrete yard
   if (["industrial", "port", "military", "depot", "garages"].includes(lu)) return "industrial";
   if (["commercial", "retail"].includes(lu)) return "commercial";
   if (lu === "residential") return "residential";
@@ -293,6 +372,8 @@ if (existsSync(join(RAW, name, "rails.json")))
 const features: Feature[] = [];
 /** lakes, ponds, basins and river areas (river: flowing water, its surface falls along it) */
 const water: Array<{ r: P2[][]; river: boolean }> = [];
+/** undeclared OSM farmland rings (preset crops): fields from the ALKIS parcels inside them, below */
+const farmland: P2[][] = [];
 const coast: P2[][] = [];
 /** road node id -> how many road ways use it (2+ = junction), widest road there */
 const nodeUse = new Map<number, { n: number; w: number; foot: boolean; y: number; k: string; p?: boolean }>();
@@ -379,6 +460,8 @@ for (const el of osm.elements) {
   if (!k) continue;
   const r = rings.map((q) => simplifyRing(q, 0.3)).filter((q) => q.length >= 4);
   if (!r.length) continue;
+  // preset crops: FIONA draws the declared fields over the farmland; what it leaves (margins, tracks, undeclared land) is grass
+  if (CROPS && k === "farm" && t.landuse === "farmland") { features.push({ k: "meadow", r }); farmland.push(r[0]); continue; }
   features.push(k === "farm" || k === "meadow" ? { k, r, v: fieldShade(t, el.id) }
     : k === "pitch" && PITCH_MARKINGS && t.leisure === "pitch" && (/(^|;)\s*soccer\s*(;|$)/.test(t.sport ?? "") || footballField(t, r[0])) ? { k, r, v: 1 }
     : k === "track" && PITCH_MARKINGS && r.length >= 2 && !/cycling|horse|equestrian|motor|karting|dog/.test(t.sport ?? "") ? { k, r, v: 1 } // a running track round an infield: lanes
@@ -955,6 +1038,132 @@ if (GARDENS) {
     for (const f of lines) features.push(f);
     console.log(`  gardens: ${lines.filter((f) => f.k === "hedge").length} hedges, ${lines.filter((f) => f.k === "fence").length} fences, ${lines.reduce((q, f) => q + (f.k === "bushes" ? f.g!.length / 5 : 0), 0)} bushes, ${lines.filter((f) => f.k === "gpath").length} front paths`);
   } else console.log(`  gardens: no ALKIS parcels (run fetch for them): no house gardens`);
+}
+// undeclared farmland (no FIONA field): fields from the ALKIS parcels inside it. Field tracks are parcels of their own,
+// so fields end at the tracks. Württemberg's inherited strips are 10–20 m wide; one farmer works several side by side,
+// so neighbouring parcels of similar direction merge into one field 50–150 m across its rows, one crop each
+// (STRIP_CROPS). Parcels under a FIONA field are left to it. Without parcels: strips along the farmland's long side.
+if (CROPS && farmland.length) {
+  let nf = 0, np = 0;
+  if (existsSync(parcelsFile(name))) {
+    const bbox = (r: P2[]) => [Math.min(...r.map((p) => p[0])), Math.min(...r.map((p) => p[1])), Math.max(...r.map((p) => p[0])), Math.max(...r.map((p) => p[1]))];
+    const within = (rs: P2[][]) => { const bs = rs.map(bbox); return (c: P2) => rs.some((f, i) => c[0] >= bs[i][0] && c[0] <= bs[i][2] && c[1] >= bs[i][1] && c[1] <= bs[i][3] && inRing(c, f)); };
+    const inFarm = within(farmland);
+    const fiona = existsSync(fieldsFile(name)) ? (readJson(fieldsFile(name)) as Fields).fields.map(([, flat]) => { const q: P2[] = []; for (let i = 0; i < flat.length; i += 2) q.push(toEnu(flat[i], flat[i + 1])); return q; }) : [];
+    const inFiona = within(fiona);
+    type Lot = { id: string; r: P2[]; a: number; A: number; c: P2; g: number };
+    const lots: Lot[] = [];
+    for (const [id, , flat] of readJson(parcelsFile(name)).parcels as Array<[string, number, number[]]>) {
+      const ring: P2[] = [];
+      for (let i = 0; i < flat.length; i += 2) ring.push(toEnu(flat[i], flat[i + 1]));
+      let A = 0, P = 0, cx = 0, cy = 0;
+      ring.forEach(([x, y], i) => { const [u, v] = ring[(i + 1) % ring.length], c = x * v - u * y; A += c; cx += (x + u) * c; cy += (y + v) * c; P += Math.hypot(u - x, v - y); });
+      if (Math.abs(A) / 2 < 300 || Math.abs(A) / P < 3) continue; // tiny, or a track (thin: 2·area/perimeter < 6 m)
+      const c: P2 = [cx / (3 * A), cy / (3 * A)];
+      if (!inFarm(c) || inFiona(c)) continue;
+      lots.push({ id, r: ring, a: longSide(simplifyRing(ring, 0.3)), A: Math.abs(A) / 2, c, g: -1 });
+    }
+    // neighbours: parcels sharing a vertex (ALKIS parcels share their corners exactly)
+    const byVertex = new Map<string, number[]>(), vk = ([x, y]: P2) => `${Math.round(x * 2)},${Math.round(y * 2)}`;
+    lots.forEach((l, i) => { for (const p of l.r) { const k = vk(p), q = byVertex.get(k) ?? byVertex.set(k, []).get(k)!; if (q[q.length - 1] !== i) q.push(i); } });
+    const nbrs = lots.map((l, i) => { const s = new Set<number>(); for (const p of l.r) for (const j of byVertex.get(vk(p))!) if (j !== i) s.add(j); return [...s]; });
+    const hid = (id: string, k: number) => { let x = 2166136261; for (const ch of id + k) x = Math.imul(x ^ ch.charCodeAt(0), 16777619); return (x >>> 0) / 4294967296; };
+    const groups: number[][] = [];
+    for (const seed of lots.map((_, i) => i).sort((i, j) => lots[j].A - lots[i].A)) {
+      if (lots[seed].g >= 0) continue;
+      const a = lots[seed].a, width = 50 + hid(lots[seed].id, 1) * 100, tOf = ([x, y]: P2) => -x * Math.sin(a) + y * Math.cos(a);
+      let t0 = Math.min(...lots[seed].r.map(tOf)), t1 = Math.max(...lots[seed].r.map(tOf));
+      const g = [seed], q = [seed]; lots[seed].g = groups.length;
+      while (q.length) for (const j of nbrs[q.shift()!]) {
+        const l = lots[j]; if (l.g >= 0 || Math.abs(Math.sin(l.a - a)) > 0.26) continue; // within 15° of the seed's rows
+        const u0 = Math.min(t0, ...l.r.map(tOf)), u1 = Math.max(t1, ...l.r.map(tOf));
+        if (u1 - u0 > width) continue;
+        t0 = u0; t1 = u1; l.g = groups.length; g.push(j); q.push(j);
+      }
+      groups.push(g);
+    }
+    for (const g of groups) {
+      const head = lots[g[0]];
+      const u = g.length === 1 ? [[head.r]] : (() => { const ps = g.map((i) => [lots[i].r] as polygonClipping.Polygon); return polygonClipping.union(ps[0], ...ps.slice(1)) as P2[][][]; })();
+      let k = hid(head.id, 2), crop = STRIP_CROPS[0][0];
+      for (const [cr, share] of STRIP_CROPS) { if (k < share) { crop = cr; break; } k -= share; }
+      for (const poly of u) {
+        const r = simplifyRing(poly[0].slice(0, poly[0][0][0] === poly[0][poly[0].length - 1][0] && poly[0][0][1] === poly[0][poly[0].length - 1][1] ? -1 : undefined), 0.3);
+        if (r.length < 4) continue;
+        features.push({ k: "crop", r: [r.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100] as P2)], v: CROP_NAMES.indexOf(crop), p: Math.round(longSide(r) * 1000) / 1000, n: Math.floor(hid(head.id, 3) * 100) }); // machines too: parcels under a FIONA field were left to it
+        nf++;
+      }
+    }
+    np = lots.length;
+  } else for (const r of farmland) { const st = farmStrips(r); features.push(...st); nf += st.length; }
+  console.log(`  undeclared farmland: ${farmland.length} areas, ${np} parcels -> ${nf} fields`);
+}
+// farm fields by crop (FIONA): over the OSM farmland, rows along each field's long side, vines down the fall line
+if (CROPS && existsSync(fieldsFile(name))) {
+  const fs = (readJson(fieldsFile(name)) as Fields).fields;
+  const at = (x: number, y: number) => {
+    const i = Math.round((x - grid.x0) / STEP), j = Math.round((y - grid.y0) / STEP);
+    return i >= 0 && j >= 0 && i < grid.nx && j < grid.ny ? h[j * grid.nx + i] : NaN;
+  };
+  const [bx0, by0, bx1, by1] = (() => { const cs = [[S, W], [S, E], [N, W], [N, E]].map(([la, lo]) => toEnu(lo, la)); return [Math.min(...cs.map((c) => c[0])), Math.min(...cs.map((c) => c[1])), Math.max(...cs.map((c) => c[0])), Math.max(...cs.map((c) => c[1]))]; })();
+  let n = 0;
+  const vines: { f: Feature; c: P2; w: number; a: number }[] = [];
+  for (const [code, flat] of fs) {
+    const ring: P2[] = [];
+    for (let i = 0; i < flat.length; i += 2) ring.push(toEnu(flat[i], flat[i + 1]));
+    if (ring.every(([x, y]) => x < bx0 - 300 || x > bx1 + 300 || y < by0 - 300 || y > by1 + 300)) continue;
+    const r = simplifyRing(ring, 0.3);
+    if (r.length < 4) continue;
+    const v = cropOf(code);
+    let a = longSide(r);
+    if (CROP_NAMES[v] === "vines") { const f = fallLine(r, at); if (f !== null) a = f; }
+    const hash = (Math.imul(Math.round(r[0][0] * 10), 73856093) ^ Math.imul(Math.round(r[0][1] * 10), 19349663)) >>> 0;
+    const f: Feature = { k: "crop", r: [r], v, p: Math.round(a * 1000) / 1000, n: hash % 100 };
+    features.push(f);
+    if (CROP_NAMES[v] === "vines") vines.push({ f, c: [r.reduce((q, p) => q + p[0], 0) / r.length, r.reduce((q, p) => q + p[1], 0) / r.length], w: Math.abs(r.reduce((q, p, i) => { const o = r[(i + 1) % r.length]; return q + p[0] * o[1] - o[0] * p[1]; }, 0)) / 2, a });
+    n++;
+  }
+  // neighbouring vine parcels whose fall lines differ by a few degrees beat against each other (moiré): rows take the
+  // area-weighted mean direction of the vines within 60 m (doubled angles: a row has no direction), snapped to 4°
+  const SNAP = (4 * Math.PI) / 180, cell = new Map<string, number[]>(), key = (x: number, y: number) => `${Math.floor(x / 60)},${Math.floor(y / 60)}`;
+  vines.forEach((q, i) => { const k = key(...q.c); (cell.get(k) ?? cell.set(k, []).get(k)!).push(i); });
+  for (const q of vines) {
+    let sx = 0, sy = 0;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const j of cell.get(key(q.c[0] + dx * 60, q.c[1] + dy * 60)) ?? []) {
+      const o = vines[j]; if (Math.hypot(o.c[0] - q.c[0], o.c[1] - q.c[1]) > 60) continue;
+      sx += o.w * Math.cos(2 * o.a); sy += o.w * Math.sin(2 * o.a);
+    }
+    q.f.p = Math.round((Math.round(Math.atan2(sy, sx) / 2 / SNAP) * SNAP) * 1000) / 1000;
+  }
+  console.log(`  crops: ${n} fields (FIONA ${(readJson(fieldsFile(name)) as Fields).year})`);
+}
+// field rims: no grass verge along an edge a field shares with a neighbouring field of the same look (f.e: the edges
+// of f.r[0] without one; page/crops.ts drawCrop). Shared: most points along the edge lie within 1.2 m of such a field's edge.
+if (CROPS) {
+  const crops = features.filter((f) => f.k === "crop" && f.r?.[0] && f.v !== undefined);
+  const look = crops.map((f) => cropLook(f.v!, f.n ?? 0)), G = 20, cell = new Map<string, number[]>();
+  const segs: Array<[number, number, number, number, number]> = [];
+  crops.forEach((f, i) => f.r![0].forEach((a, j, r) => {
+    const b = r[(j + 1) % r.length], s = segs.push([a[0], a[1], b[0], b[1], i]) - 1;
+    for (let gx = Math.floor((Math.min(a[0], b[0]) - 2) / G); gx <= Math.floor((Math.max(a[0], b[0]) + 2) / G); gx++)
+      for (let gy = Math.floor((Math.min(a[1], b[1]) - 2) / G); gy <= Math.floor((Math.max(a[1], b[1]) + 2) / G); gy++)
+        (cell.get(`${gx},${gy}`) ?? cell.set(`${gx},${gy}`, []).get(`${gx},${gy}`)!).push(s);
+  }));
+  const near = (x: number, y: number, i: number) => (cell.get(`${Math.floor(x / G)},${Math.floor(y / G)}`) ?? []).some((s) => {
+    const [ax, ay, bx, by, k] = segs[s]; if (k === i || look[k] !== look[i]) return false;
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 1.2;
+  });
+  let shared = 0;
+  crops.forEach((f, i) => {
+    const r = f.r![0], e: number[] = [];
+    r.forEach((a, j) => {
+      const b = r[(j + 1) % r.length];
+      if ([0.1, 0.3, 0.5, 0.7, 0.9].filter((t) => near(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, i)).length >= 4) e.push(j);
+    });
+    if (e.length) { f.e = e; shared += e.length; }
+  });
+  console.log(`  field rims: ${shared} shared edges without one`);
 }
 writeFileSync(join(out, "features.json"), JSON.stringify(features));
 let lo = Infinity, hi = -Infinity;

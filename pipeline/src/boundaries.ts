@@ -54,3 +54,14 @@ if (!data.elements.length) throw new Error(`${id}: no boundaries found, ${id}.js
 mkdirSync(join(RAW, "boundaries"), { recursive: true });
 writeFileSync(join(RAW, "boundaries", `${id}.json`), JSON.stringify(data));
 console.log("  boundaries:", data.elements.map((e: any) => e.tags["name:en"] ?? e.tags.name).join(", "));
+// the city's districts for the map's labels (region.labels.districts): Overpass, with their geometry
+const districts = region.labels?.districts;
+if (districts) {
+  const d = await overpass(`[out:json][timeout:240];
+area["boundary"="administrative"]["admin_level"~"^(${levels.join("|")})$"]["name"="${districts.in}"]->.c;
+relation["boundary"="administrative"]["admin_level"="${districts.level}"](area.c);
+out body geom;`);
+  if (!d.elements.length) throw new Error(`${id}: no districts found, ${id}-districts.json left as it was`);
+  writeFileSync(join(RAW, "boundaries", `${id}-districts.json`), JSON.stringify(d));
+  console.log("  districts:", d.elements.map((e: any) => e.tags.name).join(", "));
+}

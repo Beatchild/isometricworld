@@ -28,6 +28,12 @@ export interface Region {
    */
   boundariesFrom?: "overpass" | "extract";
   /**
+   * Place names over the map when zoomed in (web map.ts; export.ts writes them, on the terrain, to data/labels):
+   * `districts` the city's districts, OSM boundaries at `level` inside the city `in` (boundaries.ts fetches them),
+   * named at their widest point; `sights` [name, lat, lon] (OSM positions), shown closer in. Off the map: left out.
+   */
+  labels?: { districts?: { level: string; in: string }; sights?: Array<[string, number, number]> };
+  /**
    * Airliners on final approach drawn over the map (optional): runway threshold, true heading,
    * threshold ellipsoid height (default 0) and the stretch drawn in metres before the threshold
    * (default 22000 → 7000; negative = past it, on the runway), and optionally braking after touchdown (m/s²;
@@ -64,6 +70,9 @@ export interface Region {
    * the dark page, on by default where set (edgeclouds.ts; the cloud button, C or `?edgeclouds` switch them on any region).
    */
   effects?: { fly?: boolean; clouds?: boolean; search?: boolean; edgeClouds?: boolean };
+  /** AVIF encoder for the region's tiles (export.ts; default quality 50, effort 4). Changing it re-encodes and
+   *  re-uploads every tile of the region. */
+  avif?: { quality: number; effort: number };
   /**
    * Life on the map (web/src/scripts). `vehicles: "detailed"`: cars drawn as body and cabin with windows and
    * lights (hatchbacks, saloons, SUVs, vans), buses with their window band, shadows cast like the render's
@@ -214,9 +223,11 @@ export const REGIONS: Record<string, Region> = {
     credits: [
       "Map data © OpenStreetMap contributors · Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (verändert)",
       "Buildings: LGL LoD2 · Terrain: LGL DGM1, Copernicus DEM © DLR, Airbus DS · Trees: LGL nDOM1 · Parcels: LGL ALKIS",
+      "Crops: Datengrundlage: MLR (2025), Datenlizenz Deutschland – Namensnennung – Version 2.0 (verändert)",
       "Luftbilder: Landeshauptstadt Stuttgart, Stadtmessungsamt, CC BY 4.0; LGL DOP20 (verändert) · Centre painted with AI",
       // reference photos of the painted landmarks (ATTRIBUTION.md): the CC BY authors are named
       "Landmarks painted after Wikimedia Commons photos by J. Herzog, A. Praefcke, F. König, Enslin et al. (CC BY; verändert)",
+      "Porscheplatz sculpture painted after a photo by qwesy qwesy (CC BY 3.0; verändert)",
     ],
     // Stuttgart Airport (EDDS) runway 25: threshold and true heading from OSM (way 164016757, node 10710079299),
     // threshold ground 359.9 m NHN from LGL DGM1 (+ geoid 48.4). Planes come in from the east over the faded
@@ -243,7 +254,39 @@ export const REGIONS: Record<string, Region> = {
     // the restored tower): tower roof centre and height from LGL LoD2 (56 m tower, roof 346.4 m ellipsoid);
     // ~5 m across in reality, drawn 8 m so it reads on the map; turning slowly
     signs: [{ lat: 48.783379, lon: 9.182763, h: 346.4, diameterM: 8, mastM: 1.5, rpm: 6 }],
+    // place names: the 23 Stadtbezirke (admin_level 9) and sights at their OSM positions (2026-11-30)
+    labels: {
+      districts: { level: "9", in: "Stuttgart" },
+      // drawn in this order: the first of two colliding labels stays
+      sights: [
+        ["Fernsehturm", 48.75576, 9.19017], ["Hauptbahnhof", 48.78561, 9.1834], ["Neues Schloss", 48.7781, 9.1814],
+        ["Schlossplatz", 48.77852, 9.17985], ["Mercedes-Benz Museum", 48.7882, 9.23399],
+        ["Porsche Museum", 48.83425, 9.15268], ["MHPArena", 48.79225, 9.23209], ["Cannstatter Wasen", 48.79694, 9.21737],
+        ["Wilhelma", 48.80586, 9.20268], ["Flughafen", 48.69, 9.194], ["Messe Stuttgart", 48.69382, 9.18713],
+        ["Schloss Ludwigsburg", 48.90008, 9.19592], ["Rathaus", 48.77475, 9.17793], ["Stiftskirche", 48.7767, 9.17791],
+        ["Altes Schloss", 48.77701, 9.17943], ["Marktplatz", 48.77516, 9.17843], ["Königsbau", 48.77907, 9.1784],
+        ["Kunstmuseum", 48.77831, 9.17757], ["Landtag", 48.77861, 9.18347], ["Staatsoper", 48.77957, 9.18457],
+        ["Schauspielhaus", 48.78076, 9.18461], ["Staatsgalerie", 48.78019, 9.18706], ["Musikhochschule", 48.77829, 9.18616],
+        ["Markthalle", 48.77615, 9.17934], ["Liederhalle", 48.77953, 9.16932], ["Rotebühlbau", 48.77473, 9.16918],
+        ["Feuersee", 48.773, 9.16497], ["Linden-Museum", 48.78274, 9.16999],
+        ["Universität Stuttgart (Stadtmitte)", 48.7823, 9.1748], ["Hochschule für Technik", 48.78015, 9.17239],
+        ["Katharinenhospital", 48.78333, 9.17199], ["Olgahospital", 48.78453, 9.17211],
+        ["Diakonie-Klinikum", 48.78151, 9.16379], ["Stadtbibliothek", 48.79017, 9.18311], ["Milaneo", 48.79112, 9.18316],
+        ["Karlshöhe", 48.76715, 9.16484], ["Marienhospital", 48.76165, 9.16341],
+        ["Birkenkopf „Monte Scherbelino“", 48.76537, 9.13148], ["Höhenpark Killesberg", 48.80535, 9.17165],
+        ["Weissenhofsiedlung", 48.80064, 9.1769], ["Kunstakademie", 48.80017, 9.17435], ["Pragfriedhof", 48.79608, 9.18618],
+        ["Robert-Bosch-Krankenhaus", 48.81412, 9.18652], ["Rosensteinpark", 48.80311, 9.19872],
+        ["Karl-Olga-Krankenhaus", 48.78962, 9.20412], ["Straßenbahnwelt", 48.79919, 9.21866],
+        ["Lutherkirche", 48.80426, 9.22396], ["Krankenhaus Bad Cannstatt", 48.81061, 9.23716],
+        ["Max-Eyth-See", 48.83412, 9.21488], ["Grabkapelle Württemberg", 48.78204, 9.26874],
+        ["Schloss Solitude", 48.78663, 9.08411], ["Bärensee", 48.76146, 9.08867],
+        ["Universität Stuttgart (Vaihingen)", 48.74548, 9.10555], ["Hochschule der Medien", 48.74171, 9.10122],
+        ["SI-Centrum", 48.724, 9.1635], ["Universität Hohenheim", 48.71247, 9.21389],
+        ["Klinikum Ludwigsburg", 48.89847, 9.2033], ["Klinikum Esslingen", 48.7377, 9.32647],
+      ],
+    },
     osmExtract: "https://download.geofabrik.de/europe/germany/baden-wuerttemberg/stuttgart-regbez-latest.osm.pbf",
+    avif: { quality: 56, effort: 2 }, // ~8× faster encodes, same PSNR as the default (export.ts)
     geoidM: 48.4, // EGM2008 at Schlossplatz (GeographicLib GeoidEval: 48.373 m)
     groundH: 300, // Kessel floor ~245 m NHN + geoid
     heightBase: 250, // valley ~250 m, Fernsehturm top ~750 m ellipsoid: 150…805 m fits
