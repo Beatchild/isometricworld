@@ -24,6 +24,8 @@
  * data/raw/<area>/alkis-parcels.json     LGL ALKIS parcels (sources "lgl" with the preset gardens; alkis.ts)
  * data/raw/lgl/{dgm1,ndom1,lod2}/*.zip    LGL Baden-Württemberg terrain, surface heights, LoD2 buildings
  *                                        (regions with sources "lgl"; see lgl.ts)
+ * data/raw/bayern/{lod2,dgm1,trees}/     Bayerische Vermessungsverwaltung LoD2 buildings, DGM1 terrain, Einzelbäume
+ *                                        (regions with sources "bayern"; see bayern.ts)
  * data/raw/gugik/                        GUGiK LoD2, LoD1 2024, BDOT10k (per powiat), NMT and NMPT sheets
  *                                        (regions with sources "gugik"; see gugik.ts)
  *
@@ -37,6 +39,7 @@ import { join } from "node:path";
 import { openArea } from "./areas.ts";
 import { LOOKS, REBUILDS, STRUCTURES, TOWERS } from "./landmarks.ts";
 import { download } from "./lgl.ts";
+import * as bayern from "./bayern.ts";
 import { fetchParcels } from "./alkis.ts";
 import { fetchGugik } from "./gugik.ts";
 import { FILTERS, downloadExtract, localOsm, type OsmFilter } from "./osmlocal.ts";
@@ -92,8 +95,8 @@ async function arcgis(layer: number, bbox: [number, number, number, number], fie
 const name = process.argv[2] ?? "tlv-core";
 const area = openArea(name);
 const sources = REGIONS[area.region].sources;
-/** Buildings come from LoD2 and tree crowns from a surface model (data), not from OSM. */
-const LOD2 = sources === "lgl" || sources === "gugik";
+/** Buildings come from LoD2 and tree crowns from a surface model or tree inventory (data), not from OSM. */
+const LOD2 = sources === "lgl" || sources === "gugik" || sources === "bayern";
 /** Styled look (places.ts `look`): OSM roof/facade colours, tall towers and landmarks on top of the LoD2 meshes. */
 const STYLED = REGIONS[area.region].look === "styled";
 const extract = REGIONS[area.region].osmExtract;
@@ -116,6 +119,12 @@ if (sources === "lgl") {
   await download("lod2", [s - m, w - m, n + m, e + m]);
   await download("ndom1", [s - m, w - m, n + m, e + m]);
   await download("dgm1", [s - g, w - g, n + g, e + g]);
+}
+if (sources === "bayern") {
+  const [s, w, n, e] = area.bbox, m = 0.005, g = 0.02; // as for LGL: objects just past the edge; terrain as far as ground.ts reads
+  await bayern.download("lod2", [s - m, w - m, n + m, e + m]);
+  await bayern.download("dgm1", [s - g, w - g, n + g, e + g]);
+  await bayern.downloadTrees([s - m, w - m, n + m, e + m]);
 }
 if (sources === "gugik") await fetchGugik(REGIONS[area.region].teryt ?? [], area.bbox);
 if (sources === "zg3d") await downloadZg3d();
