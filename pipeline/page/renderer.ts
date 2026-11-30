@@ -13,7 +13,8 @@ import { richBushes, richTrees } from "./trees.ts";
 import { carried, deckHeight } from "../src/bridges.ts";
 import { MINE_CAP, drawMineCap, drawMineFloor, flatMaterial, mineObjects, mineVisible, preloadMine, type MineFeature } from "./mine.ts";
 import { ZG_SPECIES } from "../src/species.ts";
-import { YARD_KINDS, YARD_SIZES, type YardItem } from "../src/yards.ts";
+import { loadCropTextures, loadSoftGrass } from "./crops.ts";
+import { FIELD_KIND0, YARD_KINDS, YARD_SIZES, type YardItem } from "../src/yards.ts";
 
 const params = new URLSearchParams(location.search);
 const REGION = params.get("region") ?? "israel-center";
@@ -1185,17 +1186,21 @@ function buildSites(fs: Feature[], [x0, y0, x1, y1]: number[], w: number, h: num
 // quad stands at the item's ground centre, pulled towards the camera until its bottom edge meets the ground (no shift
 // on screen in the orthographic camera), so the ground and whatever stands nearer hide it. Hidden from the height,
 // foreground and shadow passes with the sites; soft footprint shadows on the ground canvas.
-const YARDS = STYLED && STYLE.industrialYards;
+const YARDS = STYLED && (STYLE.industrialYards || STYLE.crops); // the farm fields' machines and bales are drawn the same way
 const yardObjects = new THREE.Group(), DOCK = YARD_KINDS.indexOf("dock");
 sites.add(yardObjects);
 /** sprites per kind: [heading in the camera frame (deg, ccw from camera right), x, y, w, h, anchor x, anchor y] (sheet px) */
-type YardSheet = { tex: THREE.Texture; size: number[]; ppm: number; sprites: Record<string, number[][]> };
-let yardSheet: YardSheet | null = null;
-if (YARDS) {
-  const tex = await sheet("yard-sprites.png");
+type YardSheet = { tex: THREE.Texture; size: number[]; ppm: number; sprites: Record<string, number[][]>; mat?: THREE.ShaderMaterial };
+/** the yard's sheet (kinds before FIELD_KIND0) and the farm fields' (preset crops) */
+const yardSheets: Array<YardSheet & { kinds: (k: number) => boolean }> = [];
+async function loadYardSheet(file: string, kinds: (k: number) => boolean) {
+  const tex = await sheet(`${file}.png`);
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
-  yardSheet = { tex, ...(await (await fetch("/textures/yard-sprites.json")).json()) };
+  yardSheets.push({ tex, kinds, ...(await (await fetch(`/textures/${file}.json`)).json()) });
 }
+if (STYLED && STYLE.industrialYards) await loadYardSheet("yard-sprites", (k) => k < FIELD_KIND0);
+if (STYLED && STYLE.crops) await Promise.all([loadYardSheet("field-sprites", (k) => k >= FIELD_KIND0), loadCropTextures()]);
+if (STYLED && STYLE.softGrass) await loadSoftGrass();
 /** a yard sprite writes the depth of the near face of its item's box (YARD_SIZES, turned to its heading): a flat quad
  *  leans back with the view, and a tall item's top would poke through the wall of a hall behind it */
 const yardMaterial = new THREE.ShaderMaterial({
@@ -1227,16 +1232,23 @@ const yardMaterial = new THREE.ShaderMaterial({
 function buildYards(items: YardItem[]) {
   yardObjects.children.forEach((o: any) => o.geometry?.dispose());
   yardObjects.clear();
-  if (!yardSheet || !items.length) return;
+  for (const s of yardSheets) yardMesh(s, items.filter((it) => s.kinds(it[3])));
+}
+function yardMesh(yardSheet: YardSheet, items: YardItem[]) {
+  if (!items.length) return;
   const { right: R, up: U, dir: D } = axes(), cam = (Math.atan2(R[1], R[0]) * 180) / Math.PI, { ppm, size: [SW, SH] } = yardSheet;
   const pos: number[] = [], uv: number[] = [], bc: number[] = [], bu: number[] = [], be: number[] = [];
   for (const [x, y, heading, kind] of items) {
     const list = yardSheet.sprites[YARD_KINDS[kind]];
     if (!list?.length) continue;
     const yaw = (((heading - cam) % 360) + 360) % 360, off = (a: number) => Math.abs(((a - yaw + 540) % 360) - 180);
-    const [, sx, sy, sw, sh, ax, ay] = list.reduce((b, s) => (off(s[0]) < off(b[0]) ? s : b));
+    const [sa, sx, sy, sw, sh, ax, ay] = list.reduce((b, s) => (off(s[0]) < off(b[0]) ? s : b));
+    // the rest of the angle the sprite misses, turned on screen about its ground point (a ground heading's screen angle:
+    // the camera's forward axis foreshortened by the view's pitch), so it runs along its swath or row exactly
+    const scr = (deg: number) => Math.atan2(Math.sin((deg * Math.PI) / 180) * Math.abs(D[2]), Math.cos((deg * Math.PI) / 180));
+    const dr = ((scr(yaw) - scr(sa) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI, cr = Math.cos(dr), sr = Math.sin(dr);
     const k = (sh - ay) / ppm + 0.05, z = ground(x, y), P = [x - D[0] * k, y - D[1] * k, z - D[2] * k];
-    const c = (a: number, b: number) => [P[0] + R[0] * a + U[0] * b, P[1] + R[1] * a + U[1] * b, P[2] + R[2] * a + U[2] * b];
+    const c = (a0: number, b0: number) => { const a = a0 * cr - b0 * sr, b = a0 * sr + b0 * cr; return [P[0] + R[0] * a + U[0] * b, P[1] + R[1] * a + U[1] * b, P[2] + R[2] * a + U[2] * b]; };
     const a0 = -ax / ppm, a1 = (sw - ax) / ppm, b0 = -(sh - ay) / ppm, b1 = ay / ppm;
     const q = [c(a0, b0), c(a1, b0), c(a1, b1), c(a0, b1)];
     const u0 = sx / SW, u1 = (sx + sw) / SW, v0 = 1 - (sy + sh) / SH, v1 = 1 - sy / SH, t = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
@@ -1244,10 +1256,11 @@ function buildYards(items: YardItem[]) {
     for (const v of [0, 1, 2, 0, 2, 3]) { pos.push(...q[v]); uv.push(...t[v]); bc.push(x, y, z); bu.push(Math.cos(hr), Math.sin(hr)); be.push(l / 2, w / 2, h); }
   }
   if (!pos.length) return;
-  yardMaterial.uniforms.map.value = yardSheet.tex;
-  yardMaterial.uniforms.viewDir.value.set(D[0], D[1], D[2]).normalize();
-  const mesh = spriteMesh(pos, uv, yardMaterial);
-  mesh.onBeforeRender = (_r, _s, cam) => { yardMaterial.uniforms.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); };
+  const mat = yardSheet.mat ??= yardSheets.length > 1 ? yardMaterial.clone() : yardMaterial; // one per sheet: its own texture
+  mat.uniforms.map.value = yardSheet.tex;
+  mat.uniforms.viewDir.value.set(D[0], D[1], D[2]).normalize();
+  const mesh = spriteMesh(pos, uv, mat);
+  mesh.onBeforeRender = (_r, _s, cam) => { mat.uniforms.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); };
   mesh.geometry.setAttribute("boxC", new THREE.Float32BufferAttribute(bc, 3));
   mesh.geometry.setAttribute("boxU", new THREE.Float32BufferAttribute(bu, 2));
   mesh.geometry.setAttribute("boxE", new THREE.Float32BufferAttribute(be, 3));

@@ -18,11 +18,17 @@ export type YardFeature = { k: string; r?: P2[][]; l?: P2[]; w?: number };
 export type YardItem = [number, number, number, number];
 
 /** the last, "dock", is a loading door on a hall wall (geometry from dockPieces, guide lines on the ground), not a sprite */
-export const YARD_KINDS = ["lorry", "boxtruck", "pallets", "rack", "skip", "forklift", "gitterbox", "pipes", "drums", "dock"] as const;
+export const YARD_KINDS = ["lorry", "boxtruck", "pallets", "rack", "skip", "forklift", "gitterbox", "pipes", "drums", "dock",
+  // farm fields (preset crops, src/fields.ts; sprites in style/textures/field-sprites.png)
+  "combine", "tractortrailer", "vinetractor", "tractorbaler", "bale", "silage", "squarebales", "hut"] as const;
+/** the first kind drawn from the field sheet */
+export const FIELD_KIND0 = 10;
 const K = Object.fromEntries(YARD_KINDS.map((k, i) => [k, i])) as Record<(typeof YARD_KINDS)[number], number>;
 /** length (along the heading), width, height (m) as the sprites are drawn: vehicles true size, yard stock and the
  *  forklift 1.6× (they read as stock at the map's scale, and the forklift must match the stock) */
-export const YARD_SIZES: number[][] = [[16.5, 2.55, 4], [8.1, 2.5, 3.6], [5.92, 2.64, 2.4], [12.8, 1.92, 6.4], [6.4, 2.88, 2.4], [5.44, 1.76, 3.7], [1.98, 1.34, 3.1], [9.6, 2.56, 1.45], [5.76, 1.6, 2.56], [0.4, 3.4, 4.6]];
+export const YARD_SIZES: number[][] = [[16.5, 2.55, 4], [8.1, 2.5, 3.6], [5.92, 2.64, 2.4], [12.8, 1.92, 6.4], [6.4, 2.88, 2.4], [5.44, 1.76, 3.7], [1.98, 1.34, 3.1], [9.6, 2.56, 1.45], [5.76, 1.6, 2.56], [0.4, 3.4, 4.6],
+  // farm: machines true size, bales and the stack 1.3× (they must read among the swaths at the map's scale)
+  [9.2, 7.6, 4.1], [13, 2.5, 3], [3.4, 1.4, 2.3], [7.6, 2.6, 3], [1.56, 1.95, 1.95], [6.7, 1.63, 1.56], [3.12, 3.12, 3.51], [3.2, 3, 3.6]];
 
 /** clearance of yard stock from buildings, roads and the yard's edge (m) */
 const CLEAR = 2;

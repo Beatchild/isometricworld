@@ -6,6 +6,7 @@
  */
 
 import { sitePlan, sunk } from "./sites.ts";
+import { softGrass, drawCrop } from "./crops.ts";
 
 type P2 = [number, number];
 /** b: a bridge with its own deck (bridges.ts): drawn on the deck canvas, not the ground */
@@ -31,7 +32,7 @@ const FIELD = ["#d8c983", "#a9c26a", "#b8cf7f", "#bcc48c", "#e0d66c",
 const NESTED = new Set(["park", "flowerbed", "paving", "gravel"]);
 const BLOOM = ["#e0525e", "#f2c94c", "#f4f1ea", "#c86bb0"];
 /** paint order of area kinds: broad landuse first, details on top */
-const AREA_ORDER = ["residential", "commercial", "industrial", "military", "railyard", "campus", "lawn", "farm", "meadow", "orchard", "vineyard", "allotments",
+const AREA_ORDER = ["residential", "commercial", "industrial", "military", "railyard", "campus", "lawn", "farm", "meadow", "orchard", "vineyard", "crop", "allotments",
   "dirt", "construction", "cemetery", "scrub", "wood", "park", "flowerbed", "fairway", "green", "bunker", "airgrass", "tarmac", "sand", "parking", "paving", "gravel", "pitch", "track", "playground", "sandpit", "playpad", "drybasin", "water", "wastewater", "pool"];
 /** rubber safety surface under playground equipment: red-brown, green, blue (v) */
 const PADS = ["#b8604c", "#5f9c4c", "#557fb5"];
@@ -101,6 +102,9 @@ function waterTexture(): HTMLCanvasElement {
   return (waterTile = c);
 }
 
+/** preset softGrass: kinds drawn in the soft grass texture, and kinds that keep their colour with its grain over it */
+const SOFT = new Set(["lawn", "meadow", "residential", "campus", "allotments", "airgrass", "drybasin"]);
+const SOFT_GRAIN = new Set(["park", "orchard", "scrub", "cemetery"]);
 /** Grass kinds that get the grass texture (preset `lawns`). */
 const GRASSY = new Set(["lawn", "park", "meadow", "scrub", "orchard", "cemetery", "allotments", "airgrass", "drybasin"]);
 let grassTile: HTMLCanvasElement | null = null;
@@ -192,6 +196,8 @@ export function drawGround(
   ctx.fillStyle = styled ? STYLED_BASE : BASE;
   ctx.fillRect(0, 0, W, H);
   ctx.setTransform(1 / mpt, 0, 0, -1 / mpt, -x0 / mpt, y1 / mpt); // ENU meters -> canvas px (north up)
+  const soft = styled ? softGrass(ctx) : null; // preset softGrass: the open ground is grass too
+  if (soft) { ctx.fillStyle = soft; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
 
@@ -247,6 +253,7 @@ export function drawGround(
 
   // 1. areas
   let yardGravel: CanvasPattern | undefined;
+  let cropGrass: CanvasPattern | undefined;
   const ringArea = (r: P2[]) => Math.abs(r.reduce((a, [x, y], i) => { const [u, v] = r[(i + 1) % r.length]; return a + x * v - u * y; }, 0)) / 2;
   const areas: Feature[] = [];
   for (const k of AREA_ORDER) {
@@ -266,10 +273,13 @@ export function drawGround(
   };
   for (const f of areas) {
     const k = f.k;
+    if (k === "crop") { drawCrop(ctx, f, [x0, y0, x1, y1], grass ? cropGrass ??= (() => { const p = ctx.createPattern(grassTexture(), "repeat")!; p.setTransform(new DOMMatrix().scale(mpt)); return p; })() : null, SHADOW_DIR); continue; }
     if (!streams && (k === "water" || k === "wastewater" || k === "pool")) drawStreams();
     path(f.r!); ctx.fillStyle = k === "playpad" ? PADS[f.v ?? 0] : water && k === "water" ? "#3786b5" : (k === "farm" || k === "meadow") && f.v !== undefined ? FIELD[f.v] ?? FILL_[k] : k === "cemetery" && f.g ? GRAVE_LAWN : k === "parking" && styled && pathInk ? "#a3a29f" : FILL_[k]; // pathInk: lots as mid-grey asphalt, so the stall lines read
     if (k === "railyard" && styled) ctx.fillStyle = yardGravel ??= gravelPattern(mpt, "#c2bcb0", "#aaa499", "#d4cfc4"); // lighter than the beds
+    if (soft && SOFT.has(k) && !(k === "meadow" && f.v !== undefined)) ctx.fillStyle = soft; // not the old field shades
     ctx.fill("evenodd");
+    if (soft && SOFT_GRAIN.has(k)) { ctx.globalAlpha = 0.35; ctx.fillStyle = soft; ctx.fill("evenodd"); ctx.globalAlpha = 1; }
     if (k === "industrial" && concrete) { // preset concreteYards: fixed to the map, so it continues across tiles
       ctx.fillStyle = CONCRETE; ctx.fill("evenodd");
       ctx.save(); ctx.clip("evenodd");

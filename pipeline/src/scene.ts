@@ -48,6 +48,7 @@ import { DERIVED, RAW, readJson } from "./paths.ts";
 import { REGIONS } from "./places.ts";
 import { fromUtm, toUtm } from "./utm.ts";
 import { zg3dBuildings } from "./zg3d.ts";
+import { fieldStats, planFields } from "./fields.ts";
 import { dockPieces, planYards, YARD_SIZES, type YardFeature, type YardItem } from "./yards.ts";
 
 /** a.push(...b) without spreading: a whole city's hedges or meshes overflow the call stack as arguments */
@@ -1443,10 +1444,14 @@ function roofCover(roof: number[]): P2[][] {
   return out;
 }
 // preset industrialYards: lorries at the docks and stock on the concrete of industrial landuse (yards.ts; sprites, renderer.ts)
-if (STYLED && styleOf(region.style).industrialYards) {
+if (STYLED && (styleOf(region.style).industrialYards || styleOf(region.style).crops)) {
   const t0 = Date.now(), feats = readJson(join(DERIVED, name, "ground", "features.json")) as YardFeature[];
-  const yard = planYards(feats.filter((f) => f && typeof f.k === "string"), [...buildings.map((b) => [b.ring, b.h] as [P2[], number]), ...meshes.map((m) => [m.id === "landmark" ? [] : m.footprint, m.height, roofCover(m.roof)] as [P2[], number, P2[][]])], trees.map((t) => [t[0], t[1], t[2]]));
+  const yard = !styleOf(region.style).industrialYards ? [] : planYards(feats.filter((f) => f && typeof f.k === "string"), [...buildings.map((b) => [b.ring, b.h] as [P2[], number]), ...meshes.map((m) => [m.id === "landmark" ? [] : m.footprint, m.height, roofCover(m.roof)] as [P2[], number, P2[][]])], trees.map((t) => [t[0], t[1], t[2]]));
   pushAll(meshes, dockPieces(yard, groundAt).map(fromPiece));
+  // preset crops: machines, bales and huts on the farm fields (fields.ts), drawn like the yard's sprites
+  const fieldItems = styleOf(region.style).crops ? planFields(feats as Parameters<typeof planFields>[0], trees.map((t) => [t[0], t[1], t[2]])) : [];
+  if (styleOf(region.style).crops) console.log(`  fields: ${fieldStats(fieldItems)}`);
+  yard.push(...fieldItems);
   for (const it of yard) {
     const [l, w, h] = YARD_SIZES[it[3]], r = Math.hypot(l, w) / 2, g = groundAt(it[0], it[1]);
     const ps = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => [g - 1, g + h + 1].map((z) => enuToPixel([it[0] + sx * r, it[1] + sy * r, z]))));

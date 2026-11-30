@@ -506,6 +506,7 @@ document.getElementById("credits")!.innerHTML = [
   // the region's own data sources
   ...(REGION === "stuttgart"
     ? [`Datenquelle: <a href="https://www.lgl-bw.de">LGL</a>, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a> (verändert)`,
+      `Feldfrüchte: Datengrundlage: <a href="https://mlr.baden-wuerttemberg.de">MLR</a> (2025), <a href="https://www.govdata.de/dl-de/by-2-0">Datenlizenz Deutschland – Namensnennung – Version 2.0</a> (verändert)`,
       `<a href="https://opendata.stuttgart.de/dataset/luftbilder-2021">Luftbilder: Landeshauptstadt Stuttgart</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (verändert)`,
       // the painted landmarks' reference photos (CC BY authors named; all of them in ATTRIBUTION.md)
       `Landmarks after <a href="https://github.com/krasun/isometricworld/blob/main/ATTRIBUTION.md">Wikimedia Commons photos</a> by J. Herzog, A. Praefcke, F. König, Enslin et al. (CC BY, verändert)`]
