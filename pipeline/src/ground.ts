@@ -1091,7 +1091,7 @@ if (CROPS && farmland.length) {
       for (const poly of u) {
         const r = simplifyRing(poly[0].slice(0, poly[0][0][0] === poly[0][poly[0].length - 1][0] && poly[0][0][1] === poly[0][poly[0].length - 1][1] ? -1 : undefined), 0.3);
         if (r.length < 4) continue;
-        features.push({ k: "crop", r: [r.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100] as P2)], v: CROP_NAMES.indexOf(crop), p: Math.round(longSide(r) * 1000) / 1000, n: Math.floor(hid(head.id, 3) * 100), o: 1 });
+        features.push({ k: "crop", r: [r.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100] as P2)], v: CROP_NAMES.indexOf(crop), p: Math.round(longSide(r) * 1000) / 1000, n: Math.floor(hid(head.id, 3) * 100) }); // machines too: parcels under a FIONA field were left to it
         nf++;
       }
     }

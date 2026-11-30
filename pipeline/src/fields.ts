@@ -39,7 +39,7 @@ export function planFields(features: CropFeature[], crowns: number[][]): YardIte
     return false;
   };
   for (const f of features) {
-    if (f.k !== "crop" || !f.r?.[0] || f.v === undefined || f.o) continue; // not on undeclared strips (ground.ts farmStrips)
+    if (f.k !== "crop" || !f.r?.[0] || f.v === undefined || f.o) continue; // not on the fallback strips (ground.ts farmStrips: they may run under a FIONA field); ALKIS fields are fine
     const r = f.r[0], v = f.v, n = f.n ?? 0, a = f.p ?? 0, deg = (a * 180) / Math.PI;
     if (area(r) < 600) continue;
     const st = r.map(toST(a)), S0 = Math.min(...st.map((p) => p[0])), S1 = Math.max(...st.map((p) => p[0]));
