@@ -30,7 +30,8 @@ import { parkLayout, parkPieces } from "./parking.ts";
 import { barriers } from "./barriers.ts";
 import { type Road, roofsOnPosts, streetFurniture, streetLamps } from "./props.ts";
 import { graves3d } from "./graves.ts";
-import { nets3d } from "./courts.ts";
+import { goals3d, nets3d } from "./courts.ts";
+import { pitchGoals } from "../page/ground.ts";
 import { hedges3d } from "./gardens.ts";
 import { sheds3d } from "./allotments.ts";
 import { roadWidth } from "./roadspec.ts";
@@ -1402,6 +1403,15 @@ if (STYLED && styleOf(region.style).pitchMarkings) {
     n += f.g.length / 5;
   }
   console.log(`  tennis nets: ${n}`);
+  // and goals on the marked football pitches (the same layout the ground draws: page/ground.ts pitchGoals)
+  let gn = 0;
+  if (existsSync(fp)) for (const f of readJson(fp) as Array<{ k: string; v?: number; r?: P2[][] }>) {
+    if (f.k !== "pitch" || f.v !== 1 || !f.r?.[0]) continue;
+    const g = pitchGoals(f.r[0]);
+    pushAll(meshes, goals3d(g, groundAt).map(fromPiece));
+    gn += g.length / 7;
+  }
+  console.log(`  football goals: ${gn}`);
 }
 // preset barriers: fences, walls, rails (pieces) and hedges (rows of bushes where the surface model found none)
 if (STYLED && styleOf(region.style).barriers && existsSync(join(raw, "osm-barriers.json"))) {

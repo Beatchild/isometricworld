@@ -369,7 +369,7 @@ export function drawGround(
       }
       ctx.restore();
     }
-    if (k === "pitch" && f.v === 1) { ctx.save(); ctx.clip("evenodd"); pitchMarks(ctx, f.r![0]); ctx.restore(); }
+    if (k === "pitch" && f.v === 1) { ctx.save(); ctx.clip("evenodd"); pitchMarks(ctx, f.r![0]); ctx.restore(); goalShadows(ctx, pitchGoals(f.r![0]), SHADOW_DIR); }
     if (k === "track" && f.v === 1) { ctx.save(); ctx.clip("evenodd"); trackLanes(ctx, f.r!); ctx.restore(); }
     else if (k === "pitch" && f.v === 2) { ctx.save(); ctx.clip("evenodd"); tennisMarks(ctx, f.r!, f.s, f.g ?? courtLayout(f.r!), SHADOW_DIR); ctx.restore(); }
     else if (k === "pitch") { ctx.lineWidth = 0.25; ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.stroke(); }
@@ -906,11 +906,46 @@ function graves(ctx: CanvasRenderingContext2D, g: number[], [tx0, ty0, tx1, ty1]
  * rectangle: mowing stripes across it, then touchlines, halfway line, centre circle and spot, penalty and goal
  * areas, penalty spots and arcs, goals behind the lines. Full-size measures (105 × 68 m), scaled down on small pitches.
  */
-function pitchMarks(ctx: CanvasRenderingContext2D, ring: P2[]) {
+function pitchFrame(ring: P2[]) {
   const R = fitRect(ring);
-  if (!R || R.W < 12 || R.L < 18) return;
+  if (!R || R.W < 12 || R.L < 18) return null;
   const inset = Math.min(2, R.W * 0.04), L = R.L / 2 - inset, W = R.W / 2 - inset; // lines a little inside the fence
-  const s = Math.min(1, (2 * L) / 100, (2 * W) / 64);
+  return { R, inset, L, W, s: Math.min(1, (2 * L) / 100, (2 * W) / 64) };
+}
+/**
+ * The goals of a marked football pitch (pitchMarks draws their outline on the ground, courts.ts goals3d builds them):
+ * per goal x, y (middle of the goal line), ex, ey (out of the pitch), half width, height, net depth.
+ */
+export function pitchGoals(ring: P2[]): number[] {
+  const f = pitchFrame(ring);
+  if (!f) return [];
+  const { R, inset, L, s } = f, out: number[] = [];
+  for (const e of [-1, 1]) out.push(R.c[0] + R.u[0] * e * L, R.c[1] + R.u[1] * e * L, R.u[0] * e, R.u[1] * e, 3.66 * s, 2.44 * Math.min(1, Math.max(0.65, s)), Math.min(1.5, inset * 0.8));
+  return out;
+}
+/** shadows of the 3D goals (courts.ts): posts and crossbar swept down-sun, the net a lighter wedge */
+function goalShadows(ctx: CanvasRenderingContext2D, goals: number[], sd: P2) {
+  const frame = new Path2D(), net = new Path2D();
+  for (let q = 0; q < goals.length; q += 7) {
+    const [x, y, ex, ey, g, h, d] = goals.slice(q, q + 7), L = h * NET_SHADOW, px = -ey, py = ex;
+    const a: P2 = [x - px * g, y - py * g], b: P2 = [x + px * g, y + py * g], ab: P2 = [a[0] + sd[0] * L, a[1] + sd[1] * L], bb: P2 = [b[0] + sd[0] * L, b[1] + sd[1] * L];
+    // posts and bar: thin quads from each foot to the bar's shadow, and along it
+    const bar = (p: P2, q2: P2, w: number) => {
+      const dx = q2[0] - p[0], dy = q2[1] - p[1], l = Math.hypot(dx, dy) || 1, nx = (-dy / l) * w, ny = (dx / l) * w;
+      frame.moveTo(p[0] - nx, p[1] - ny); frame.lineTo(q2[0] - nx, q2[1] - ny); frame.lineTo(q2[0] + nx, q2[1] + ny); frame.lineTo(p[0] + nx, p[1] + ny); frame.closePath();
+    };
+    bar(a, ab, 0.12); bar(b, bb, 0.12); bar(ab, bb, 0.12);
+    // the net: from the bar's shadow back to the ground line d behind the goal
+    net.moveTo(ab[0], ab[1]); net.lineTo(bb[0], bb[1]); net.lineTo(b[0] + ex * d, b[1] + ey * d); net.lineTo(a[0] + ex * d, a[1] + ey * d); net.closePath();
+  }
+  ctx.fillStyle = "rgba(25,30,20,0.16)"; ctx.fill(net, "nonzero");
+  ctx.fillStyle = "rgba(25,30,20,0.4)"; ctx.fill(frame, "nonzero");
+}
+
+function pitchMarks(ctx: CanvasRenderingContext2D, ring: P2[]) {
+  const f = pitchFrame(ring);
+  if (!f) return;
+  const { R, inset, L, W, s } = f;
   ctx.save();
   ctx.translate(R.c[0], R.c[1]);
   ctx.transform(R.u[0], R.u[1], -R.u[1], R.u[0], 0, 0); // x along the pitch, y across
