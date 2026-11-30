@@ -517,5 +517,6 @@ a field: `fetch` (fetches only what is missing, such as `osm-power.json`), then 
 ## Licence
 
 Code: [MIT](LICENSE). Map imagery and videos: CC BY 4.0 together with the data credits
-(© OpenStreetMap contributors, Tel Aviv-Yafo Municipality, Copernicus DEM, "Painted with AI").
+(© OpenStreetMap contributors, Tel Aviv-Yafo Municipality, Copernicus DEM, "Painted with AI"). Exception: tiles
+that show a landmark painted from a CC BY-SA photo (Stuttgart's Porsche Museum) are CC BY-SA 4.0 (ATTRIBUTION.md).
 Sources, licences and the required credit line are in [ATTRIBUTION.md](ATTRIBUTION.md).

@@ -873,26 +873,52 @@ async function exportCranes(areas: string[], heights: Heights) {
   console.log(`  cranes: ${out.length}${left.length ? ` (left out: ${left.join(", ")})` : ""}`);
 }
 
+/** a boundary relation's outer rings on the terrain, in art pixels [y, x] */
+async function relationRings(heights: Heights, el: any) {
+  const ways: Array<Array<[number, number]>> = el.members
+    .filter((m: any) => m.type === "way" && m.role === "outer" && m.geometry)
+    .map((m: any) => m.geometry.map((p: any) => [p.lat, p.lon]));
+  const out = [];
+  for (const ring of stitch(ways)) {
+    const pts: Array<[number, number]> = [];
+    for (const [lat, lon] of ring) {
+      const { x, y } = await onGround(heights, lat, lon);
+      pts.push([Math.round(y * 10) / 10, Math.round(x * 10) / 10]);
+    }
+    out.push(pts);
+  }
+  return out;
+}
+
 async function exportBorders(heights: Heights) {
   const raw = readJson(join(RAW, "boundaries", `${activeRegion()}.json`));
   const feats = [];
   for (const el of raw.elements) {
-    const ways: Array<Array<[number, number]>> = el.members
-      .filter((m: any) => m.type === "way" && m.role === "outer" && m.geometry)
-      .map((m: any) => m.geometry.map((p: any) => [p.lat, p.lon]));
-    const out = [];
-    for (const ring of stitch(ways)) {
-      const pts: Array<[number, number]> = [];
-      for (const [lat, lon] of ring) {
-        const { x, y } = await onGround(heights, lat, lon);
-        pts.push([Math.round(y * 10) / 10, Math.round(x * 10) / 10]);
-      }
-      out.push(pts);
-    }
+    const out = await relationRings(heights, el);
     feats.push({ id: el.id, name: el.tags.name, name_en: el.tags["name:en"], rings: out, label: labelPoint(out) });
   }
   writeData("borders", JSON.stringify(feats));
   console.log(`  borders: ${feats.length} cities`);
+}
+
+/** place names (region.labels): districts at their OSM label node ("d"), sights ("s"); [kind, name, y, x] in art
+ *  pixels, only where the map is (not in its faded edge) */
+async function exportLabels(heights: Heights) {
+  const spec = REGIONS[activeRegion()].labels;
+  if (!spec) return;
+  const out: Array<[string, string, number, number]> = [], off: string[] = [];
+  const put = (k: string, name: string, [y, x]: [number, number]) => { if (edgeDistance(x, y) > EDGE0) out.push([k, name, Math.round(y), Math.round(x)]); else off.push(name); };
+  const file = join(RAW, "boundaries", `${activeRegion()}-districts.json`);
+  if (spec.districts && !existsSync(file)) console.warn(`  labels: no ${file} (npm -w pipeline run boundaries -- ${activeRegion()})`);
+  // where the mappers put the name (the relation's label node, else its admin centre), else the widest point
+  if (spec.districts && existsSync(file)) for (const el of readJson(file).elements) {
+    const node = el.members.find((m: any) => m.type === "node" && m.role === "label") ?? el.members.find((m: any) => m.type === "node" && m.role === "admin_centre");
+    const at = node?.lat !== undefined ? await onGround(heights, node.lat, node.lon) : null;
+    put("d", el.tags.name, at ? [at.y, at.x] : labelPoint(await relationRings(heights, el)));
+  }
+  for (const [name, lat, lon] of spec.sights ?? []) { const { x, y } = await onGround(heights, lat, lon); put("s", name, [y, x]); }
+  writeData("labels", JSON.stringify(out));
+  console.log(`  labels: ${out.filter((l) => l[0] === "d").length} districts, ${out.filter((l) => l[0] === "s").length} sights${off.length ? ` (off the map: ${off.join(", ")})` : ""}`);
 }
 
 /**
@@ -1536,6 +1562,7 @@ async function main() {
   }
   lap("other layers");
   await exportBorders(heights);
+  await exportLabels(heights);
   lap("borders");
   const effects = REGIONS[activeRegion()].effects ?? {};
   if (effects.search) await exportSearch(areas, heights, [x0, y0, x1, y1]);
@@ -1557,7 +1584,7 @@ async function main() {
     airport: REGIONS[activeRegion()].airport ?? null, areas: areas.map((a) => ({ id: a, title: AREAS[a]?.title })),
     layers: { photo: photo.size, art: art.size }, attributions: [...attributions],
     format: FORMAT,
-    files: { "tiles-map": dataFile("tiles-map"), "tiles-photo": dataFile("tiles-photo"), "tiles-fg": dataFile("tiles-fg"), borders: dataFile("borders"), roads: dataFile("roads"), trains: dataFile("trains"), cranes: dataFile("cranes"), airport: dataFile("airport"), ...(mineLevels.length || (PARTIAL && dataFile("mine")) ? { mine: dataFile("mine") } : {}), ...(REGIONS[activeRegion()].effects?.fly ? { "tiles-height": dataFile("tiles-height") } : {}), ...(effects.search ? { search: dataFile("search") } : {}) },
+    files: { "tiles-map": dataFile("tiles-map"), "tiles-photo": dataFile("tiles-photo"), "tiles-fg": dataFile("tiles-fg"), borders: dataFile("borders"), labels: dataFile("labels"), roads: dataFile("roads"), trains: dataFile("trains"), cranes: dataFile("cranes"), airport: dataFile("airport"), ...(mineLevels.length || (PARTIAL && dataFile("mine")) ? { mine: dataFile("mine") } : {}), ...(REGIONS[activeRegion()].effects?.fly ? { "tiles-height": dataFile("tiles-height") } : {}), ...(effects.search ? { search: dataFile("search") } : {}) },
     previews,
   }, null, 2);
   if (state.data["world.json"] !== hash(world)) {

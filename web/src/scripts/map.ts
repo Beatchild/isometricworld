@@ -30,7 +30,7 @@ interface World {
   layers: { photo: number; art: number };
   attributions: string[];
   /** content-hashed data files (absent in data exported before them: then the legacy names) */
-  files?: { "tiles-map"?: string; "tiles-photo"?: string; "tiles-fg"?: string; "tiles-height"?: string; borders?: string; roads?: string; trains?: string; cranes?: string; airport?: string; mine?: string; search?: string };
+  files?: { "tiles-map"?: string; "tiles-photo"?: string; "tiles-fg"?: string; "tiles-height"?: string; borders?: string; labels?: string; roads?: string; trains?: string; cranes?: string; airport?: string; mine?: string; search?: string };
   format?: string;
 }
 type Index = Record<number, Record<string, string>>; // zoom → "x_y" → content hash
@@ -60,6 +60,9 @@ const legacy = modern ? null : json<Record<string, Index>>("tiles.json");
 /** a layer's tile index; the photo layer's only when it is first shown */
 const layerIndex = (layer: "map" | "photo") => (legacy ? legacy.then((all) => all[layer] ?? {}) : json<Index>(files[`tiles-${layer}`]!));
 const [borders, mapIndex] = await Promise.all([json<Border[]>(files.borders ?? "borders.json"), layerIndex("map")]);
+/** place names (places.ts labels; export.ts): [kind ("d" district, "s" sight), name, y, x] in art pixels */
+let labels: Array<[string, string, number, number]> = [];
+if (files.labels) json<typeof labels>(files.labels).then((l) => (labels = l));
 const [ox, oy] = world.origin;
 const TS = world.tile_size, NZ = world.native_zoom;
 
@@ -300,6 +303,9 @@ function loadAnimations() {
 }
 setTimeout(loadAnimations, 6000); // slow connection: don't wait for every tile forever
 
+// screen boxes of the labels drawn this frame (towns, sights, districts: the first one drawn keeps its place)
+const placed: Array<[number, number, number, number]> = [];
+const free = (box: [number, number, number, number]) => !placed.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]);
 // biggest cities get their label first when labels would collide
 const ringArea = (r: Array<[number, number]>) => Math.abs(r.reduce((a, [y, x], i) => { const [y2, x2] = r[(i + 1) % r.length]; return a + x * y2 - x2 * y; }, 0) / 2);
 const labelOrder = [...borders].sort((a, b) => ringArea(b.rings[0]) - ringArea(a.rings[0]));
@@ -326,7 +332,6 @@ function drawBorders(dpr: number) {
   ctx.lineWidth = 3 * dpr;
   ctx.strokeStyle = "rgba(0,0,0,0.75)";
   ctx.fillStyle = "#fff";
-  const placed: Array<[number, number, number, number]> = [];
   for (const c of labelOrder) {
     if (!c.label) continue;
     const [px, py] = toScreen(c.label[1], c.label[0]);
@@ -334,11 +339,64 @@ function drawBorders(dpr: number) {
     const label = c.name_en === "Tel-Aviv" ? "Tel Aviv-Yafo" : c.name_en ?? c.name.replace(/^Gradska četvrt /, "");
     const w = ctx.measureText(label).width + 8 * dpr, hh = 16 * dpr;
     const box: [number, number, number, number] = [px - w / 2, py - hh, px + w / 2, py + 4 * dpr];
-    if (placed.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
+    if (!free(box)) continue;
     placed.push(box);
     ctx.strokeText(label, px, py);
     ctx.fillText(label, px, py);
   }
+}
+
+/** fades from 0 at `a` to 1 at `b` (zoom, in screen px per art pixel; a > b fades out) */
+const ramp = (s: number, a: number, b: number) => Math.max(0, Math.min(1, (s - a) / (b - a)));
+/**
+ * Place names by zoom (s: CSS px per art pixel, 0.25 m): districts from the whole city in (s ≈ 0.008) until the
+ * streets take over (s ≈ 0.4), sights from about 4 m a pixel on (s ≈ 0.06). Sights first: closer in they matter more.
+ */
+function drawLabels(dpr: number, s: number, w: number, h: number) {
+  if (!labels.length) return;
+  const sight = ramp(s, 0.045, 0.07), district = Math.min(ramp(s, 0.006, 0.01), ramp(s, 0.5, 0.3));
+  ctx.textAlign = "center";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(0,0,0,0.7)";
+  ctx.fillStyle = "#fff";
+  if (sight > 0) {
+    ctx.globalAlpha = sight;
+    ctx.font = `600 ${12.5 * dpr}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.letterSpacing = "0px";
+    for (const [kind, name, y, x] of labels) {
+      if (kind !== "s") continue;
+      const [px, py] = toScreen(x, y);
+      if (px < -200 || py < -50 || px > w + 200 || py > h + 50) continue;
+      const tw = ctx.measureText(name).width, ty = py - 9 * dpr;
+      const box: [number, number, number, number] = [px - tw / 2 - 4 * dpr, ty - 14 * dpr, px + tw / 2 + 4 * dpr, py + 5 * dpr];
+      if (!free(box)) continue;
+      placed.push(box);
+      ctx.beginPath(); ctx.arc(px, py, 3.5 * dpr, 0, Math.PI * 2); // the spot: a white dot ringed in ink
+      ctx.lineWidth = 2 * dpr; ctx.stroke(); ctx.fill();
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeText(name, px, ty);
+      ctx.fillText(name, px, ty);
+    }
+  }
+  if (district > 0) {
+    ctx.globalAlpha = district;
+    ctx.font = `700 ${11.5 * dpr}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.letterSpacing = `${1.6 * dpr}px`;
+    ctx.lineWidth = 3 * dpr;
+    for (const [kind, name, y, x] of labels) {
+      if (kind !== "d") continue;
+      const [px, py] = toScreen(x, y);
+      if (px < -300 || py < -50 || px > w + 300 || py > h + 50) continue;
+      const text = name.toUpperCase(), tw = ctx.measureText(text).width;
+      const box: [number, number, number, number] = [px - tw / 2 - 6 * dpr, py - 13 * dpr, px + tw / 2 + 6 * dpr, py + 5 * dpr];
+      if (!free(box)) continue;
+      placed.push(box);
+      ctx.strokeText(text, px, py);
+      ctx.fillText(text, px, py);
+    }
+    ctx.letterSpacing = "0px";
+  }
+  ctx.globalAlpha = 1;
 }
 
 let lastT = performance.now();
@@ -394,7 +452,9 @@ function frame(t: number) {
   }
   mine?.draw(ctx, toScreen, px, dpr, [0, 0, w, hgt]);
   if (mark && !mine?.underground) drawMark(dpr, t);
+  placed.length = 0;
   if (showBorders || k / dpr < 0.05) drawBorders(dpr); // borders appear automatically far out
+  if (!document.body.classList.contains("video") && !mine?.underground) drawLabels(dpr, k / dpr, w, hgt); // not in clips (film.ts)
   lastT = t;
   requestAnimationFrame(frame);
 }
@@ -509,7 +569,8 @@ document.getElementById("credits")!.innerHTML = [
       `Feldfrüchte: Datengrundlage: <a href="https://mlr.baden-wuerttemberg.de">MLR</a> (2025), <a href="https://www.govdata.de/dl-de/by-2-0">Datenlizenz Deutschland – Namensnennung – Version 2.0</a> (verändert)`,
       `<a href="https://opendata.stuttgart.de/dataset/luftbilder-2021">Luftbilder: Landeshauptstadt Stuttgart</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (verändert)`,
       // the painted landmarks' reference photos (CC BY authors named; all of them in ATTRIBUTION.md)
-      `Landmarks after <a href="https://github.com/krasun/isometricworld/blob/main/ATTRIBUTION.md">Wikimedia Commons photos</a> by J. Herzog, A. Praefcke, F. König, Enslin et al. (CC BY, verändert)`]
+      `Landmarks after <a href="https://github.com/krasun/isometricworld/blob/main/ATTRIBUTION.md">Wikimedia Commons photos</a> by J. Herzog, A. Praefcke, F. König, Enslin et al. (CC BY, verändert)`,
+      `Porscheplatz sculpture after a <a href="https://commons.wikimedia.org/wiki/File:Porscheplatz_Skulptur_Stuttgart_3.jpg">photo by RudolfSimon</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, verändert); those tiles are CC BY-SA 4.0`]
     : REGION === "zagreb" // Otvorena dozvola: source, date of its last change, link, change notice
       ? [`<a href="https://data.zagreb.hr/dataset/zg3d-2022-3d-model-gz">Grad Zagreb, ZG3D 2022</a> (7. 5. 2025.)`,
         `<a href="https://data.gov.hr/otvorena-dozvola">Otvorena dozvola</a>, izmijenjeno`]
