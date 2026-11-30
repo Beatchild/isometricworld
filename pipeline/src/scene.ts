@@ -157,6 +157,8 @@ function roofRgb(t: Record<string, string>, tiles = true): number[] | null {
     rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
     const m = (rgb[0] + rgb[1] + rgb[2]) / 3; // mapped colours tend to the vivid: pull 25 % towards their grey
     rgb = rgb.map((v) => v * 0.75 + m * 0.25);
+    const floor = styleOf(region.style).roofFloor; // preset: no near-black roofs from a dark hex tag
+    if (m < floor) rgb = rgb.map((v) => Math.min(1, v + floor - m));
   } else rgb = ROOF_NAMED[c] ?? (!tiles && /^(roof_)?tiles$/.test(t["roof:material"] ?? "") ? null : ROOF_MATERIAL[t["roof:material"] ?? ""]) ?? null;
   return rgb && rgb.map((v) => Math.round(v * 100) / 100);
 }

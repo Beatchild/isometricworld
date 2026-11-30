@@ -411,6 +411,7 @@ export const REGIONS: Record<string, Region> = {
     heightBase: 580,
     sources: "bayern",
     look: "styled",
+    style: "munich",
     // the city (OSM relation 62428, Kreisfreie Stadt München) and every municipality bordering it but Bergkirchen
     // (farmland touching the city's north-west corner): Karlsfeld, Oberschleißheim, Garching, Ismaning, Unterföhring,
     // Aschheim, Feldkirchen, Haar, Putzbrunn, Neubiberg, Unterhaching, Perlacher Forst, Grünwald, Pullach, Forstenrieder
