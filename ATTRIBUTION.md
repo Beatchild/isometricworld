@@ -32,9 +32,9 @@ Wieliczka (region `wieliczka`, rendered procedurally, not painted):
 
 > Map data © OpenStreetMap contributors · Opracowano na podstawie materiałów państwowego zasobu geodezyjnego i kartograficznego (GUGiK) · Buildings: GUGiK 3D models, BDOT10k, OSM · Roofs: GUGiK orthophoto · Terrain: GUGiK NMT, Copernicus DEM © DLR, Airbus DS · Trees: GUGiK NMPT · Salt mine: W. Hondius 1645 (public domain), facts from M.P. 1994/424 and open publications
 
-Munich (region `munich`, rendered procedurally; the Oktoberfest on the Theresienwiese painted with AI through the Codex CLI):
+Munich (region `munich`, rendered procedurally; the old town inside the Altstadtring and the Oktoberfest on the Theresienwiese painted with AI through the Codex CLI):
 
-> Map data © OpenStreetMap contributors · Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0 (verändert) · Buildings: LoD2 · Terrain: DGM1, Copernicus DEM © DLR, Airbus DS · Trees: Einzelbäume · Oktoberfest painted with AI
+> Map data © OpenStreetMap contributors · Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0 (verändert) · Buildings: LoD2 · Terrain: DGM1, Copernicus DEM © DLR, Airbus DS · Trees: Einzelbäume · Old town and Oktoberfest painted with AI
 
 Each region lists its own credit lines in `pipeline/src/places.ts` (`credits`).
 

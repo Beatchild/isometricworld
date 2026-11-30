@@ -402,7 +402,7 @@ export const REGIONS: Record<string, Region> = {
     credits: [
       // CC BY 4.0: name the source, link the licence (footer), mark the changes
       "Map data © OpenStreetMap contributors · Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0 (verändert)",
-      "Buildings: LoD2 · Terrain: DGM1, Copernicus DEM © DLR, Airbus DS · Trees: Einzelbäume · Oktoberfest painted with AI",
+      "Buildings: LoD2 · Terrain: DGM1, Copernicus DEM © DLR, Airbus DS · Trees: Einzelbäume · Old town and Oktoberfest painted with AI",
     ],
     osmExtract: "https://download.geofabrik.de/europe/germany/bayern/oberbayern-latest.osm.pbf",
     geoidM: 45.75, // EGM2008 at the Mariensäule (PROJ grid us_nga_egm08_25, bilinear: 45.752 m)

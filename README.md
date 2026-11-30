@@ -470,9 +470,10 @@ Bavarian data:
   borders of the city, its 25 Stadtbezirke (admin_level 9) and the towns (8).
 - Camera: looks due north (0°), the city as on its maps (330° was tried on the core: more façades, less familiar). Areas: `marienplatz` (test patch), the city in 12
   `munich-*` boxes and the towns in 10 `metro-*` boxes.
-- Painted: only the Oktoberfest on the Theresienwiese (`pipeline/landmarks/oktoberfest/`): one overview painting of the
-  whole fair, cut out with its key and laid on the render as it is (`key.art`, stretched ~2.5×: soft at full zoom);
-  the rest of Munich is the render.
+- Painted: the Oktoberfest on the Theresienwiese (`pipeline/landmarks/oktoberfest/`: one overview painting of the whole
+  fair, cut out with its key and laid on the render as it is, `key.art`, stretched ~2.5×: soft at full zoom) and the old
+  town inside the Altstadtring (`altstadt`: four overlapping overviews ~2.2× to native scale, joined by `mosaic.ts`
+  along seam cuts, the Frauenkirche and Neues Rathaus each painted at native scale on top). The rest is the render.
 
 **Add an area:** add its bbox (and region) to `pipeline/src/areas.ts`, then run fetch, ground, scene, render, paint and export.
 Areas of one region share its camera and grid, so they line up.

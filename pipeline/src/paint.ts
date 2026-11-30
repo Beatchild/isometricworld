@@ -173,8 +173,8 @@ the medieval castle in plaster and stone, churches with copper or shingle roofs,
 grids, chimneys, dormers, solar panels where the render shows them.`,
     trees: join(PIPELINE, "style", "trees-stuttgart.png"),
   },
-  // Munich is drawn procedurally (look: "styled"); only landmarks are painted (the Oktoberfest on the Theresienwiese,
-  // its landmark.ts overview used as it is). This prompt paints windows over such a guide (paint.ts --guide) if wanted.
+  // Munich is drawn procedurally (look: "styled"); the Oktoberfest and the old town are landmark.ts overviews laid on it
+  // (pipeline/landmarks/README.md). This prompt paints windows instead (e.g. over such a guide, --guide) if wanted.
   munich: {
     ground: "Streets, squares, parks, the Isar and rail yards",
     country: "Germany",
@@ -237,6 +237,18 @@ const FACADES: Array<{ region: string; name: string; lat: number; lon: number; f
     region: "stuttgart", name: "Stadtbibliothek am Mailänder Platz", lat: 48.79016, lon: 9.18312,
     facade: "a plain cube; all four facades are pale grey-white concrete with a strict grid of identical small square \
 glass-block windows, no balconies, no colour",
+  },
+  {
+    region: "munich", name: "Neues Rathaus on Marienplatz", lat: 48.13753, lon: 11.57584,
+    facade: "a neo-Gothic town hall of dark grey-brown limestone and brick, NOT glass: pointed-arch windows with \
+stone tracery, rows of small spires, pinnacles and statues along the eaves, oriels, a tall richly carved tower on the \
+square, steep dark grey slate roofs with green copper details",
+  },
+  {
+    region: "munich", name: "Frauenkirche", lat: 48.13864, lon: 11.57327,
+    facade: "a huge late-Gothic church of plain red-brown brick with tall narrow pointed windows, one steep red-brown \
+tile roof over the whole nave, and two tall square brick towers at the west end, each topped by a green copper \
+onion-shaped dome",
   },
 ];
 
