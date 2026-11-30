@@ -618,7 +618,10 @@ viewer.addOnceHandler("open", () => {
   });
 });
 
-document.getElementById("credits")!.innerHTML = `<div class="lines">${[
+// the licence credits always show (ODbL, the data licences, the reference photos, "Painted with AI"); the rest (code
+// link, makers, the public-domain mine plan) folds away until hover or a tap
+const creditLine = (cs: string[]) => cs.map((c, i) => `<span class="credit">${c}${i < cs.length - 1 ? " ·" : ""}</span>`).join(" ");
+const licenceCredits = [
   `© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>`,
   // the region's own data sources
   ...(REGION === "stuttgart"
@@ -635,11 +638,13 @@ document.getElementById("credits")!.innerHTML = `<div class="lines">${[
         ? [`Opracowano na podstawie materiałów państwowego zasobu geodezyjnego i kartograficznego (<a href="https://www.geoportal.gov.pl/">GUGiK</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)`]
         : [`<a href="https://opendatasource.tel-aviv.gov.il/">Tel Aviv-Yafo Municipality</a>`]),
   `<span title="© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA">Copernicus DEM</span>`,
+  // painted regions say so (their credits in places.ts carry the label for clips too)
+  ...(REGIONS[REGION].credits.some((c) => /painted with ai/i.test(c)) ? ["Painted with AI"] : []),
+];
+const moreCredits = [
   // the salt mine's levels (mine.ts): Hondius's 1645 plan; the facts' sources are listed in the mine panel.
   // Every city of the region can open the mine (Kraków too), so every one credits it
   ...(files.mine ? [`Salt mine: plan by <a href="https://commons.wikimedia.org/wiki/File:Wieliczka_Salt_Mines_2.jpg">W. Hondius, 1645</a> (public domain)`] : []),
-  // painted regions say so (their credits in places.ts carry the label for clips too)
-  ...(REGIONS[REGION].credits.some((c) => /painted with ai/i.test(c)) ? ["Painted with AI"] : []),
   // the method to recreate the derived database (ODbL) and the code
   `<a href="https://github.com/krasun/isometricworld">Source</a>`,
   REGION === "stuttgart" // the Stuttgart region was built by Lukas Hermann
@@ -651,8 +656,9 @@ document.getElementById("credits")!.innerHTML = `<div class="lines">${[
       : REGION === "wieliczka" // the Wieliczka region was built by Maciek Chmura
         ? `Made by <a href="https://maciek.cloud/">Maciek Chmura</a> with <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`
         : `Made by <a href="https://dmytrokrasun.com">Dmytro Krasun</a>`,
+];
 // each credit stays on one line; the separator rides at the end of the previous one so no line starts with "·"
-].map((c, i, all) => `<span class="credit">${c}${i < all.length - 1 ? " ·" : ""}</span>`).join(" ")}</div>`;
+document.getElementById("credits")!.innerHTML = `<div class="always">${creditLine(licenceCredits)}</div><div class="lines">${creditLine(moreCredits)}</div>`;
 // touch screens have no hover: a tap on the bar (not on a link) pulls the rest up or down; a tap on the map closes it
 {
   const credits = document.getElementById("credits")!;
