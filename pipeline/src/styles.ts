@@ -213,8 +213,9 @@ export const STYLES = {
     sawtoothRoofs: 0,
     roofFloor: 0,
   },
-  /** Munich: Stuttgart's look; mapped roof colours no darker than a named "black" roof. */
-  munich: { ...STUTTGART, roofFloor: 0.3 },
+  /** Munich: Stuttgart's look as of 2026-11-30, copied, not spread, so a later Stuttgart feature never changes Munich
+   *  unasked; mapped roof colours no darker than a named "black" roof. */
+  munich: { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, roofFloor: 0.3 },
 } satisfies Record<string, StylePreset>;
 
 export type StyleName = keyof typeof STYLES;
