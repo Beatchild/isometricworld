@@ -258,7 +258,10 @@ function setEdgeClouds(on: boolean, remember: boolean) {
     edgeClouds = await E.create(tiles, TS * 2 ** (NZ - L), world.enu2px);
     return SKY;
   });
-  edgeCloudsLoading.then((sky) => { if (edgeCloudsOn) mapEl.style.background = sky; });
+  edgeCloudsLoading.then((sky) => { if (edgeCloudsOn) mapEl.style.background = sky; }, (err) => {
+    edgeCloudsLoading = null; // the next switch tries again
+    console.warn("edge clouds:", err);
+  });
 }
 {
   let saved: string | null = null;
