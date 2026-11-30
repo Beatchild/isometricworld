@@ -79,3 +79,9 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   try accepted (match 0.89). Key 5.6 %, cut by hand where it meets the gleisvorfeld gallery's corner: nothing at
   x ≥ 2232, nor its rising leg (x ≥ 2160, y < 482); the unedited key is mask-key.png. Last in cutouts.json, so no
   other painting's fade lies over its end.
+- `oktoberfest` (munich-core, the Oktoberfest on the Theresienwiese): portrait frame -9104,-1705,2600,3900 (the lot's
+  OSM outline, north up), `--base render --style reference-simple.png`, no refs, no edits. First try accepted (match
+  0.46: the city around was repainted, the key drops it; the drop tower and Ferris wheel came out ~1.5× too tall).
+  Key mask 50.8 %: the fair and the ring of trees inside the lot. Not painted window by window: cutouts.json uses the
+  overview itself (`key.art`), stretched ~2.5× to native scale, so it is soft at full zoom. One window painted over the
+  guide as a test (`windows-cutout-oktoberfest/-9_0.png`, match 0.84) is not used.

@@ -173,6 +173,24 @@ the medieval castle in plaster and stone, churches with copper or shingle roofs,
 grids, chimneys, dormers, solar panels where the render shows them.`,
     trees: join(PIPELINE, "style", "trees-stuttgart.png"),
   },
+  // Munich is drawn procedurally (look: "styled"); only landmarks are painted (the Oktoberfest on the Theresienwiese,
+  // its landmark.ts overview used as it is). This prompt paints windows over such a guide (paint.ts --guide) if wanted.
+  munich: {
+    ground: "Streets, squares, parks, the Isar and rail yards",
+    country: "Germany",
+    render: `The layout and every roof shape are exact (real \
+pitched, hipped and flat roofs from Bavaria's 3D building data); the colours and window patterns are stylised hints \
+(grey = asphalt with lane markings, pale = pavement/plaza, green = grass/park, blue = water, brown lines = rail, \
+terracotta = bike path). Tree crowns are rounded deciduous crowns (lime, maple, plane, horse chestnut, beech), \
+pink = ornamental cherry in bloom, dark narrow cones = spruce.`,
+    treesOf: "Munich",
+    treeHint: " (broad rounded deciduous crowns in late-spring green, spruces as narrow dark cones)",
+    materials: `Draw believable Munich \
+materials: pale plaster Gründerzeit and post-war blocks in cream, ochre and pastel tones, red and brown clay-tile \
+pitched roofs, grey sheet and slate, green copper on churches and palaces, brick of the Frauenkirche, glass and \
+concrete offices, dormers, chimneys, real window grids, solar panels where the render shows them. Tall towers stay tall.`,
+    trees: join(PIPELINE, "style", "trees-stuttgart.png"),
+  },
 };
 
 /** Optional image 5: a real orthophoto draped onto the same view (aerial.ts). */
