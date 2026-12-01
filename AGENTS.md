@@ -68,6 +68,10 @@ the site is Astro + OpenSeadragon.
   export downloads when it's missing locally) and empties the cache. A contributor who publishes a region to
   their own bucket must include `state.json`. Tiles are AVIF only: don't build a WebP fallback for a new region
   (Tel Aviv's old WebP pyramid is legacy).
+- **OSM fixes** (`pipeline/osm-fixes/<region>.json`, `pipeline/src/osmfix.ts`): what OSM gets wrong or leaves out
+  (a court's surface, a track nobody mapped), each checked against an open orthophoto and written down with its
+  evidence. `fetch` applies them to every download; `npx tsx src/osmfix.ts <area>` applies them to raw files already
+  there. Fix the data here, not with a renderer rule that guesses; the user sends them upstream to OSM.
 - **Archive** (`pipeline/src/archive.ts`, README "Archive"): every file under `data/derived/` and `data/raw/` in
   the private bucket `isometricworld-archive`, content-addressed. `npm run pull -- <region> shared --near <lat>,<lon>`
   brings a patch to repaint; `npm run export -- <region> --partial` then rebuilds only the tiles whose sources are

@@ -36,6 +36,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openArea } from "./areas.ts";
+import { applyOsmFixes } from "./osmfix.ts";
 import { LOOKS, REBUILDS, STRUCTURES, TOWERS } from "./landmarks.ts";
 import { download } from "./lgl.ts";
 import { fetchFields } from "./fiona.ts";
@@ -289,6 +290,9 @@ mkdirSync(join(RAW, "dem"), { recursive: true });
       console.log(`  dem: ${id}`);
     }
 }
+// local OSM fixes (pipeline/osm-fixes/<region>.json), on every fetch: a fresh download brings back what OSM gets wrong
+for (const l of applyOsmFixes(name)) console.log(`  osm fix ${l}`);
+
 // the look's house gardens and undeclared fields (presets gardens, crops; sources "lgl"): the ALKIS property lines (alkis.ts). Last, so that
 // nothing else waits for them: the LGL serves them from a beta API. Without them fetch ends with an error (a scripted
 // build stops here), but everything else is fetched: ground.ts then lays out no house gardens, and the next fetch

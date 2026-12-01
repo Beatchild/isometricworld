@@ -107,6 +107,8 @@ async function build(area: string) {
   }
   const before = samples(area);
   const out = run("render", [area, "-j", "2"], `${area}-render.log`);
+  // cut-out tiles (painted landmarks) are composed over the render: recompose them, or the old render shows around each landmark
+  if (existsSync(join(DERIVED, area, "cutouts.json"))) run("cutout", [area], `${area}-cutout.log`);
   const m = out.match(/(\d+) tiles, (\d+) to render/);
   if (!m) fail(`${area}: render printed no tile count`);
   const [all, todo] = [Number(m![1]), Number(m![2])];
