@@ -5,7 +5,7 @@
  *   npm -w pipeline run scene -- tlv-core
  *
  * Sources per region (places.ts `sources`): Tel Aviv-Yafo municipal buildings + canopy ("tlv"),
- * LGL LoD2 buildings + nDOM1 tree crowns ("lgl"), GUGiK LoD2/LoD1 buildings (with BDOT10k and OSM outlines of
+ * LGL LoD2 buildings + nDOM1 tree crowns ("lgl"), Bavarian LoD2 buildings + Einzelbäume trees ("bayern"), GUGiK LoD2/LoD1 buildings (with BDOT10k and OSM outlines of
  * those they lack) + NMPT crowns ("gugik"), ZG3D LoD2 buildings + OSM trees and crowns generated from OSM land
  * cover ("zg3d", greenery.ts), else OSM buildings + trees. Regions with look "styled" (and Zagreb, drawn the
  * same way for its painter) also take roof/facade looks, tall towers and landmarks from OSM, and get tunnel
@@ -31,7 +31,8 @@ import { parkLayout, parkPieces } from "./parking.ts";
 import { barriers } from "./barriers.ts";
 import { type Road, roofsOnPosts, streetFurniture, streetLamps } from "./props.ts";
 import { graves3d } from "./graves.ts";
-import { nets3d } from "./courts.ts";
+import { goals3d, nets3d } from "./courts.ts";
+import { pitchGoals } from "../page/ground.ts";
 import { hedges3d } from "./gardens.ts";
 import { sheds3d } from "./allotments.ts";
 import { roadWidth } from "./roadspec.ts";
@@ -43,12 +44,15 @@ import { BRIDGES } from "./bridgemodels.ts";
 import { deckHeight } from "./bridges.ts";
 import { bushes, foliageSeen, fromPuwg, gugikBuildings, gugikNdom, type OsmOutline, toPuwg } from "./gugik.ts";
 import { lod2Files, rasterSampler } from "./lgl.ts";
+import * as bayern from "./bayern.ts";
 import { localOsm } from "./osmlocal.ts";
 import { alkisKind, type Lod2Building, parseLod2, triangulate, type V3 } from "./lod2.ts";
 import { DERIVED, RAW, readJson } from "./paths.ts";
 import { REGIONS } from "./places.ts";
 import { fromUtm, toUtm } from "./utm.ts";
 import { zg3dBuildings } from "./zg3d.ts";
+import { fieldStats, planFields } from "./fields.ts";
+import { dockPieces, planYards, YARD_SIZES, type YardFeature, type YardItem } from "./yards.ts";
 
 /** a.push(...b) without spreading: a whole city's hedges or meshes overflow the call stack as arguments */
 function pushAll<T>(a: T[], b: Iterable<T>) { for (const x of b) a.push(x); }
@@ -157,6 +161,8 @@ function roofRgb(t: Record<string, string>, tiles = true): number[] | null {
     rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
     const m = (rgb[0] + rgb[1] + rgb[2]) / 3; // mapped colours tend to the vivid: pull 25 % towards their grey
     rgb = rgb.map((v) => v * 0.75 + m * 0.25);
+    const floor = styleOf(region.style).roofFloor; // preset: no near-black roofs from a dark hex tag
+    if (m < floor) rgb = rgb.map((v) => Math.min(1, v + floor - m));
   } else rgb = ROOF_NAMED[c] ?? (!tiles && /^(roof_)?tiles$/.test(t["roof:material"] ?? "") ? null : ROOF_MATERIAL[t["roof:material"] ?? ""]) ?? null;
   return rgb && rgb.map((v) => Math.round(v * 100) / 100);
 }
@@ -305,8 +311,9 @@ function facadeFlags(b: Lod2Building): number {
   if (/^(magazyn|produkcyjny|warsztat remontowo-naprawczy|stacja obsługi pojazdów)$/.test(b.use) && area >= 250) f |= 64;
   return f;
 }
-/** Buildings are LoD2 meshes and tree crowns come from a surface model (LGL, GUGiK), not from OSM. */
-const LOD2 = region.sources === "lgl" || region.sources === "gugik";
+/** Buildings are LoD2 meshes and tree crowns come from a surface model (LGL, GUGiK) or a tree inventory (Bavaria's
+ *  Einzelbäume), not from OSM. */
+const LOD2 = region.sources === "lgl" || region.sources === "gugik" || region.sources === "bayern";
 /** Geoid undulation: orthometric (MSL) + this = ellipsoid height. */
 const GEOID = region.geoidM;
 const raw = join(RAW, name);
@@ -466,19 +473,19 @@ if (region.sources === "tlv" && existsSync(join(raw, "osm_parts.json")) && PARTS
 }
 
 // 1b. LoD2 buildings (real roofs) and tree crowns from a surface model: LGL (LoD2, nDOM1) or GUGiK
-// (LoD2 + LoD1 2024, NMPT − NMT).
+// (LoD2 + LoD1 2024, NMPT − NMT); Bavaria: LoD2 (the same schema as LGL's) and its tree inventory (Einzelbäume).
 if (LOD2) {
   const m = 0.002; // buildings whose centre is just outside still reach into edge tiles
   const box = [bbox[0] - m, bbox[1] - m, bbox[2] + m, bbox[3] + m];
-  let ndom: (x: number, y: number) => number, toXy = toUtm, fromXy = fromUtm;
-  if (region.sources === "lgl") {
+  let ndom: ((x: number, y: number) => number) | null = null, toXy = toUtm, fromXy = fromUtm;
+  if (region.sources === "lgl" || region.sources === "bayern") {
     // preset powerLines: the model's pylons are 15 m posts (function 51002_1251, mast); power.ts builds the OSM pylons
     // instead, so a mast within 8 m of an OSM tower goes (other masts stay)
     const pylons: P2[] = STYLED && styleOf(region.style).powerLines && existsSync(join(raw, "osm-power.json"))
       ? readJson(join(raw, "osm-power.json")).elements.filter((e: { type: string; tags?: Record<string, string> }) => e.type === "node" && /^(tower|portal)$/.test(e.tags?.power ?? ""))
         .map((e: { lat: number; lon: number }) => toUtm(e.lat, e.lon) as unknown as P2) : []; // LoD2 outlines are UTM here
     let posts = 0;
-    for (const f of lod2Files(box)) {
+    for (const f of (region.sources === "bayern" ? bayern.lod2Files : lod2Files)(box)) {
       const bs = parseLod2(f.xml, box, GEOID).filter((b) => {
         if (b.fn !== "51002_1251" || !pylons.length) return true;
         const pts = b.xy.flat(), c: P2 = [pts.reduce((s, q) => s + q[0], 0) / pts.length, pts.reduce((s, q) => s + q[1], 0) / pts.length];
@@ -491,7 +498,7 @@ if (LOD2) {
     }
     process.stdout.write("\n");
     if (posts) console.log(`  lod2: ${posts} pylon posts left to the OSM pylons (preset powerLines)`);
-    ndom = (await rasterSampler("ndom1", box)).px;
+    if (region.sources === "lgl") ndom = (await rasterSampler("ndom1", box)).px;
   } else {
     // OSM outlines (fetch.ts osm-buildings.json): closed outer rings
     const outlines: OsmOutline[] = [], file = join(raw, "osm-buildings.json");
@@ -505,7 +512,7 @@ if (LOD2) {
     ndom = gugikNdom(box);
     toXy = toPuwg; fromXy = fromPuwg;
   }
-  const cs = crowns(ndom, box, meshes.flatMap((b) => b.xy), toXy);
+  const cs = ndom ? crowns(ndom, box, meshes.flatMap((b) => b.xy), toXy) : await bayern.treeCrowns(box, meshes.flatMap((b) => b.xy));
   // GUGiK: crowns the orthophoto shows no foliage at are structures LoD2 leaves out (canopies, entrance roofs)
   const foliage = region.sources === "gugik" ? await foliageSeen(cs) : null;
   // On rail land and building sites the surface model is mostly masts, trains, cranes and containers:
@@ -548,10 +555,10 @@ if (LOD2) {
   const deepWater = (p: P2, r: number) => water.some(({ r: rings, b }) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3] &&
     rings.filter((q) => inside(p, q)).length % 2 === 1 && rings.every((q) => q.every((v, i) => segDist(p, q[(i + q.length - 1) % q.length], v) > Math.max(3, r))));
   // a river's multipolygon is split over many member ways, each tested above as if it were a ring: the Neckar let
-  // crowns stand in the water. The water areas ground.ts joined (with their islands as holes) too; LGL nDOM1 only
+  // crowns stand in the water. The water areas ground.ts joined (with their islands as holes) too; LGL and Bayern only
   {
     const fp = join(DERIVED, name, "ground", "features.json");
-    if (region.sources === "lgl" && existsSync(fp)) for (const f of readJson(fp) as Array<{ k: string; r?: P2[][] }>) {
+    if ((region.sources === "lgl" || region.sources === "bayern") && existsSync(fp)) for (const f of readJson(fp) as Array<{ k: string; r?: P2[][] }>) {
       if (f.k !== "water" || !f.r?.length) continue;
       const all = f.r.flat();
       water.push({ r: f.r, b: [Math.min(...all.map((q) => q[0])), Math.min(...all.map((q) => q[1])), Math.max(...all.map((q) => q[0])), Math.max(...all.map((q) => q[1]))] });
@@ -599,13 +606,13 @@ if (LOD2) {
   // preset bushes: the low surface model where the photo is green, off buildings and crowns (gugik.ts bushes)
   if (region.sources === "gugik" && STYLED && styleOf(region.style).bushes) {
     const kept = cs.filter((_, i) => !foliage || foliage[i]);
-    for (const b of await bushes(ndom, meshes.flatMap((m) => m.xy), kept, box)) {
+    for (const b of await bushes(ndom!, meshes.flatMap((m) => m.xy), kept, box)) {
       const [lat, lon] = fromXy(b.e, b.n), p = toEnu(lon, lat);
       if (!onDeck([p[0], p[1]]) && !overWater([p[0], p[1]])) shrubs.push([p[0], p[1], b.r, b.h]);
     }
     console.log(`  bushes and hedges: ${shrubs.length}`);
   }
-  console.log(`  ${region.sources === "lgl" ? "ndom1" : "nmpt − nmt"} tree crowns: ${cs.length - masked - bridged - bare - edges - poles} (${masked} dropped on rail land / building sites, ${bridged} on bridges or water${foliage ? `, ${bare} with no foliage on the orthophoto` : ""}${edges ? `, ${edges} tall-building edges` : ""}${poles ? `, ${poles} masts on the roadway` : ""})`);
+  console.log(`  ${region.sources === "lgl" ? "ndom1" : region.sources === "bayern" ? "einzelbäume" : "nmpt − nmt"} tree crowns: ${cs.length - masked - bridged - bare - edges - poles} (${masked} dropped on rail land / building sites, ${bridged} on bridges or water${foliage ? `, ${bare} with no foliage on the orthophoto` : ""}${edges ? `, ${edges} tall-building edges` : ""}${poles ? `, ${poles} masts on the roadway` : ""})`);
 }
 
 // 1c. ZG3D LoD2 buildings. Their heights are surveyed but the terrain is Copernicus (30 m): each building is
@@ -967,7 +974,7 @@ if (OSM_MESH) {
 console.log(`  tree crowns: ${trees.length}`);
 
 // 4. Bin objects by the render tiles they can appear on (base … top, + margin).
-type Bin = { b: Array<[P2[], number, number, number | null]>; m: unknown[]; t: Array<(typeof trees)[number]>; s?: Array<(typeof shrubs)[number]> };
+type Bin = { b: Array<[P2[], number, number, number | null]>; m: unknown[]; t: Array<(typeof trees)[number]>; s?: Array<(typeof shrubs)[number]>; y?: YardItem[] };
 const bins = new Map<string, Bin>();
 const add = (minx: number, miny: number, maxx: number, maxy: number, fn: (bin: Bin) => void) => {
   for (let ty = Math.floor((miny - 8) / T); ty <= Math.floor((maxy + 8) / T); ty++)
@@ -1488,6 +1495,15 @@ if (STYLED && styleOf(region.style).pitchMarkings) {
     n += f.g.length / 5;
   }
   console.log(`  tennis nets: ${n}`);
+  // and goals on the marked football pitches (the same layout the ground draws: page/ground.ts pitchGoals)
+  let gn = 0;
+  if (existsSync(fp)) for (const f of readJson(fp) as Array<{ k: string; v?: number; r?: P2[][] }>) {
+    if (f.k !== "pitch" || f.v !== 1 || !f.r?.[0]) continue;
+    const g = pitchGoals(f.r[0]);
+    pushAll(meshes, goals3d(g, groundAt).map(fromPiece));
+    gn += g.length / 7;
+  }
+  console.log(`  football goals: ${gn}`);
 }
 // preset barriers: fences, walls, rails (pieces) and hedges (rows of bushes where the surface model found none)
 if (STYLED && styleOf(region.style).barriers && existsSync(join(raw, "osm-barriers.json"))) {
@@ -1522,6 +1538,29 @@ if (region.sources === "zg3d") for (const el of readJson(join(raw, "ground.json"
   const ps = umbrellas(ring, groundAt, u, inside);
   pushAll(meshes, ps.map(fromPiece));
   console.log(`  umbrellas on ${el.tags.name}: ${ps.length ? "placed" : "none fit"}`);
+}
+/** a mesh's roof triangles on the ground: every part of a building, where its footprint is only the largest */
+function roofCover(roof: number[]): P2[][] {
+  const out: P2[][] = [];
+  for (let i = 0; i + 8 < roof.length; i += 9) out.push([[roof[i], roof[i + 1]], [roof[i + 3], roof[i + 4]], [roof[i + 6], roof[i + 7]]]);
+  return out;
+}
+// preset industrialYards: lorries at the docks and stock on the concrete of industrial landuse (yards.ts; sprites, renderer.ts)
+if (STYLED && (styleOf(region.style).industrialYards || styleOf(region.style).crops)) {
+  const t0 = Date.now(), feats = readJson(join(DERIVED, name, "ground", "features.json")) as YardFeature[];
+  const yard = !styleOf(region.style).industrialYards ? [] : planYards(feats.filter((f) => f && typeof f.k === "string"), [...buildings.map((b) => [b.ring, b.h] as [P2[], number]), ...meshes.map((m) => [m.id === "landmark" ? [] : m.footprint, m.height, roofCover(m.roof)] as [P2[], number, P2[][]])], trees.map((t) => [t[0], t[1], t[2]]));
+  pushAll(meshes, dockPieces(yard, groundAt).map(fromPiece));
+  // preset crops: machines, bales and huts on the farm fields (fields.ts), drawn like the yard's sprites
+  const fieldItems = styleOf(region.style).crops ? planFields(feats as Parameters<typeof planFields>[0], trees.map((t) => [t[0], t[1], t[2]])) : [];
+  if (styleOf(region.style).crops) console.log(`  fields: ${fieldStats(fieldItems)}`);
+  yard.push(...fieldItems);
+  for (const it of yard) {
+    const [l, w, h] = YARD_SIZES[it[3]], r = Math.hypot(l, w) / 2, g = groundAt(it[0], it[1]);
+    const ps = [-1, 1].flatMap((sx) => [-1, 1].flatMap((sy) => [g - 1, g + h + 1].map((z) => enuToPixel([it[0] + sx * r, it[1] + sy * r, z]))));
+    add(Math.min(...ps.map((p) => p[0])), Math.min(...ps.map((p) => p[1])), Math.max(...ps.map((p) => p[0])), Math.max(...ps.map((p) => p[1])), (bin) => (bin.y ??= []).push(it));
+  }
+  const n = (k: number) => yard.filter((it) => it[3] === k).length;
+  console.log(`  industrial yards: ${yard.length} items (${n(9)} loading doors, ${n(0) + n(1)} lorries at them) in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
 for (const b of meshes as Mesh[]) {
   let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
@@ -1563,7 +1602,7 @@ for (const s of shrubs) {
   add(Math.min(a[0], c[0]) - r, Math.min(a[1], c[1]) - r, Math.max(a[0], c[0]) + r, Math.max(a[1], c[1]) + r,
     (bin) => (bin.s ??= []).push(s.map((v) => Math.round(v! * 10) / 10) as (typeof shrubs)[number]));
 }
-for (const [k, v] of bins) writeFileSync(join(out, `${k}.json`), JSON.stringify(v.m.length ? v : { b: v.b, t: v.t, ...(v.s ? { s: v.s } : {}) }));
+for (const [k, v] of bins) writeFileSync(join(out, `${k}.json`), JSON.stringify(v.m.length ? v : { b: v.b, t: v.t, ...(v.s ? { s: v.s } : {}), ...(v.y ? { y: v.y } : {}) }));
 console.log(`  ${bins.size} tile bins -> ${out}`);
 if (region.sources === "tlv") writeFileSync(join(DERIVED, name, "osm-parts.json"), JSON.stringify(swapped, null, 1));
 if (!existsSync(join(DERIVED, name))) mkdirSync(join(DERIVED, name), { recursive: true });
