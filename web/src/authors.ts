@@ -14,6 +14,7 @@ export interface Author {
   /** profiles elsewhere, shown in this order */
   social: Partial<Record<"x" | "bluesky" | "github" | "linkedin", string>>;
   /** what they build and run now, the most active first */
+  /** `text` may hold [label](url) links */
   projects: Array<{ name: string; url?: string; text: string }>;
   /** cities on this site (/<slug>) and elsewhere (href) */
   cities: Array<{ slug: string; title: string; href?: string }>;
@@ -31,7 +32,7 @@ export const AUTHORS: Record<string, Author> = {
     ],
     social: { x: "https://x.com/DmytroKrasun", bluesky: "https://bsky.app/profile/dmytrokrasun.com", github: "https://github.com/krasun", linkedin: "https://www.linkedin.com/in/dmytrokrasun/" },
     projects: [
-      { name: "ScreenshotOne", url: "https://screenshotone.com", text: "Screenshot API for developers and AI agents." },
+      { name: "ScreenshotOne", url: "https://screenshotone.com", text: "One of [the best screenshot APIs](https://screenshotapis.com/) for developers and AI agents." },
       { name: "Open Graph Examples", url: "https://opengraphexamples.com/", text: "Advice and tools for better social cards." },
       { name: "Open Graph Debugger", url: "https://opengraphdebug.com", text: "Validate your Open Graph tags." },
       { name: "Puppeteer Guide", url: "https://puppeteer.guide", text: "A guide to the Puppeteer library." },

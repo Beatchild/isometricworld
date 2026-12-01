@@ -22,6 +22,11 @@ const ref = (href: string) => {
   u.searchParams.set("utm_campaign", "made-by"); u.searchParams.set("utm_content", `author-${slug}`);
   return u.href;
 };
+// a project's text with its [label](url) links
+const parts = (text: string) => text.split(/(\[[^\]]+\]\([^)]+\))/).map((t) => {
+  const m = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(t);
+  return m ? { label: m[1], href: ref(m[2]) } : { label: t };
+});
 const cities = a.cities.map((c) => c.title).join(", ");
 ---
 <Page title={`${a.name} · IsometricCity.com`} description={`${a.name}, ${a.role.charAt(0).toLowerCase()}${a.role.slice(1)}, built the isometric city map of ${cities}.`}
@@ -42,7 +47,7 @@ const cities = a.cities.map((c) => c.title).join(", ");
 	<h2>Projects</h2>
 	<ul class="projects">
 		{a.projects.map((p) => (
-			<li>{p.url ? <a href={ref(p.url)}>{p.name}</a> : <strong>{p.name}</strong>}<span>{p.text}</span></li>
+			<li>{p.url ? <a href={ref(p.url)}>{p.name}</a> : <strong>{p.name}</strong>}<span>{parts(p.text).map((t) => t.href ? <a href={t.href}>{t.label}</a> : t.label)}</span></li>
 		))}
 	</ul>
 
