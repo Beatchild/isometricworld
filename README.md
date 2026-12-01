@@ -458,6 +458,24 @@ npm run export -- wieliczka-town              # the levels go out with the regio
 - Areas: `jelacic` (a test patch around Trg bana Jelačića) and 16 `zagreb-*` areas, overlapping boxes
   trimmed to the outline.
 
+**Munich** (region `munich`, `sources: "bayern"`, `look: "styled"`, preset "munich") is Stuttgart's recipe on
+Bavarian data:
+
+- Data: Bayerische Vermessungsverwaltung open data (CC BY 4.0, `bayern.ts`): LoD2 buildings in the same AdV CityGML as
+  LGL's (read by `lod2.ts` unchanged; 2 km tiles, kept gzipped), DGM1 terrain (1 km GeoTIFFs), and tree crowns from
+  Einzelbäume, the state's inventory of every tree on the aerial survey with its height (one GeoPackage per lot,
+  read with `node:sqlite`; radii from height and neighbours as for nDOM crowns, `canopy.ts crownRadii`). No surface
+  model is needed, so the nDOM filters (wall edges, masts on the roadway) stay LGL's.
+- OSM from the Geofabrik Oberbayern extract via osmium. No ALKIS parcels are open in Bavaria: no house gardens.
+- Shape: the city (OSM relation 62428) and the 22 municipalities around it (Bergkirchen's farmland left out);
+  borders of the city, its 25 Stadtbezirke (admin_level 9) and the towns (8).
+- Camera: looks due north (0°), the city as on its maps (330° was tried on the core: more façades, less familiar). Areas: `marienplatz` (test patch), the city in 12
+  `munich-*` boxes and the towns in 10 `metro-*` boxes.
+- Painted: the Oktoberfest on the Theresienwiese (`pipeline/landmarks/oktoberfest/`: one overview painting of the whole
+  fair, cut out with its key and laid on the render as it is, `key.art`, stretched ~2.5×: soft at full zoom) and the old
+  town inside the Altstadtring (`altstadt`: four overlapping overviews ~2.2× to native scale, joined by `mosaic.ts`
+  along seam cuts, the Frauenkirche and Neues Rathaus each painted at native scale on top). The rest is the render.
+
 **Add an area:** add its bbox (and region) to `pipeline/src/areas.ts`, then run fetch, ground, scene, render, paint and export.
 Areas of one region share its camera and grid, so they line up.
 

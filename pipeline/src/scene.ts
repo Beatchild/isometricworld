@@ -5,7 +5,7 @@
  *   npm -w pipeline run scene -- tlv-core
  *
  * Sources per region (places.ts `sources`): Tel Aviv-Yafo municipal buildings + canopy ("tlv"),
- * LGL LoD2 buildings + nDOM1 tree crowns ("lgl"), GUGiK LoD2/LoD1 buildings (with BDOT10k and OSM outlines of
+ * LGL LoD2 buildings + nDOM1 tree crowns ("lgl"), Bavarian LoD2 buildings + Einzelbäume trees ("bayern"), GUGiK LoD2/LoD1 buildings (with BDOT10k and OSM outlines of
  * those they lack) + NMPT crowns ("gugik"), ZG3D LoD2 buildings + OSM trees and crowns generated from OSM land
  * cover ("zg3d", greenery.ts), else OSM buildings + trees. Regions with look "styled" (and Zagreb, drawn the
  * same way for its painter) also take roof/facade looks, tall towers and landmarks from OSM, and get tunnel
@@ -43,6 +43,7 @@ import { BRIDGES } from "./bridgemodels.ts";
 import { deckHeight } from "./bridges.ts";
 import { bushes, foliageSeen, fromPuwg, gugikBuildings, gugikNdom, type OsmOutline, toPuwg } from "./gugik.ts";
 import { lod2Files, rasterSampler } from "./lgl.ts";
+import * as bayern from "./bayern.ts";
 import { localOsm } from "./osmlocal.ts";
 import { alkisKind, type Lod2Building, parseLod2, triangulate, type V3 } from "./lod2.ts";
 import { DERIVED, RAW, readJson } from "./paths.ts";
@@ -159,6 +160,8 @@ function roofRgb(t: Record<string, string>, tiles = true): number[] | null {
     rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
     const m = (rgb[0] + rgb[1] + rgb[2]) / 3; // mapped colours tend to the vivid: pull 25 % towards their grey
     rgb = rgb.map((v) => v * 0.75 + m * 0.25);
+    const floor = styleOf(region.style).roofFloor; // preset: no near-black roofs from a dark hex tag
+    if (m < floor) rgb = rgb.map((v) => Math.min(1, v + floor - m));
   } else rgb = ROOF_NAMED[c] ?? (!tiles && /^(roof_)?tiles$/.test(t["roof:material"] ?? "") ? null : ROOF_MATERIAL[t["roof:material"] ?? ""]) ?? null;
   return rgb && rgb.map((v) => Math.round(v * 100) / 100);
 }
@@ -316,8 +319,9 @@ function facadeFlags(b: Lod2Building): number {
   if (/^(magazyn|produkcyjny|warsztat remontowo-naprawczy|stacja obsługi pojazdów)$/.test(b.use) && area >= 250) f |= 64;
   return f;
 }
-/** Buildings are LoD2 meshes and tree crowns come from a surface model (LGL, GUGiK), not from OSM. */
-const LOD2 = region.sources === "lgl" || region.sources === "gugik";
+/** Buildings are LoD2 meshes and tree crowns come from a surface model (LGL, GUGiK) or a tree inventory (Bavaria's
+ *  Einzelbäume), not from OSM. */
+const LOD2 = region.sources === "lgl" || region.sources === "gugik" || region.sources === "bayern";
 /** Geoid undulation: orthometric (MSL) + this = ellipsoid height. */
 const GEOID = region.geoidM;
 const raw = join(RAW, name);
@@ -477,19 +481,19 @@ if (region.sources === "tlv" && existsSync(join(raw, "osm_parts.json")) && PARTS
 }
 
 // 1b. LoD2 buildings (real roofs) and tree crowns from a surface model: LGL (LoD2, nDOM1) or GUGiK
-// (LoD2 + LoD1 2024, NMPT − NMT).
+// (LoD2 + LoD1 2024, NMPT − NMT); Bavaria: LoD2 (the same schema as LGL's) and its tree inventory (Einzelbäume).
 if (LOD2) {
   const m = 0.002; // buildings whose centre is just outside still reach into edge tiles
   const box = [bbox[0] - m, bbox[1] - m, bbox[2] + m, bbox[3] + m];
-  let ndom: (x: number, y: number) => number, toXy = toUtm, fromXy = fromUtm;
-  if (region.sources === "lgl") {
+  let ndom: ((x: number, y: number) => number) | null = null, toXy = toUtm, fromXy = fromUtm;
+  if (region.sources === "lgl" || region.sources === "bayern") {
     // preset powerLines: the model's pylons are 15 m posts (function 51002_1251, mast); power.ts builds the OSM pylons
     // instead, so a mast within 8 m of an OSM tower goes (other masts stay)
     const pylons: P2[] = STYLED && styleOf(region.style).powerLines && existsSync(join(raw, "osm-power.json"))
       ? readJson(join(raw, "osm-power.json")).elements.filter((e: { type: string; tags?: Record<string, string> }) => e.type === "node" && /^(tower|portal)$/.test(e.tags?.power ?? ""))
         .map((e: { lat: number; lon: number }) => toUtm(e.lat, e.lon) as unknown as P2) : []; // LoD2 outlines are UTM here
     let posts = 0;
-    for (const f of lod2Files(box)) {
+    for (const f of (region.sources === "bayern" ? bayern.lod2Files : lod2Files)(box)) {
       const bs = parseLod2(f.xml, box, GEOID).filter((b) => {
         if (b.fn !== "51002_1251" || !pylons.length) return true;
         const pts = b.xy.flat(), c: P2 = [pts.reduce((s, q) => s + q[0], 0) / pts.length, pts.reduce((s, q) => s + q[1], 0) / pts.length];
@@ -502,7 +506,7 @@ if (LOD2) {
     }
     process.stdout.write("\n");
     if (posts) console.log(`  lod2: ${posts} pylon posts left to the OSM pylons (preset powerLines)`);
-    ndom = (await rasterSampler("ndom1", box)).px;
+    if (region.sources === "lgl") ndom = (await rasterSampler("ndom1", box)).px;
   } else {
     // OSM outlines (fetch.ts osm-buildings.json): closed outer rings
     const outlines: OsmOutline[] = [], file = join(raw, "osm-buildings.json");
@@ -558,7 +562,7 @@ if (LOD2) {
     }
     console.log(`  osm greenhouses (LoD2 lacks): ${added}`);
   }
-  const cs = crowns(ndom, box, meshes.flatMap((b) => b.xy), toXy);
+  const cs = ndom ? crowns(ndom, box, meshes.flatMap((b) => b.xy), toXy) : await bayern.treeCrowns(box, meshes.flatMap((b) => b.xy));
   // GUGiK: crowns the orthophoto shows no foliage at are structures LoD2 leaves out (canopies, entrance roofs)
   const foliage = region.sources === "gugik" ? await foliageSeen(cs) : null;
   // On rail land and building sites the surface model is mostly masts, trains, cranes and containers:
@@ -601,10 +605,10 @@ if (LOD2) {
   const deepWater = (p: P2, r: number) => water.some(({ r: rings, b }) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3] &&
     rings.filter((q) => inside(p, q)).length % 2 === 1 && rings.every((q) => q.every((v, i) => segDist(p, q[(i + q.length - 1) % q.length], v) > Math.max(3, r))));
   // a river's multipolygon is split over many member ways, each tested above as if it were a ring: the Neckar let
-  // crowns stand in the water. The water areas ground.ts joined (with their islands as holes) too; LGL nDOM1 only
+  // crowns stand in the water. The water areas ground.ts joined (with their islands as holes) too; LGL and Bayern only
   {
     const fp = join(DERIVED, name, "ground", "features.json");
-    if (region.sources === "lgl" && existsSync(fp)) for (const f of readJson(fp) as Array<{ k: string; r?: P2[][] }>) {
+    if ((region.sources === "lgl" || region.sources === "bayern") && existsSync(fp)) for (const f of readJson(fp) as Array<{ k: string; r?: P2[][] }>) {
       if (f.k !== "water" || !f.r?.length) continue;
       const all = f.r.flat();
       water.push({ r: f.r, b: [Math.min(...all.map((q) => q[0])), Math.min(...all.map((q) => q[1])), Math.max(...all.map((q) => q[0])), Math.max(...all.map((q) => q[1]))] });
@@ -652,13 +656,13 @@ if (LOD2) {
   // preset bushes: the low surface model where the photo is green, off buildings and crowns (gugik.ts bushes)
   if (region.sources === "gugik" && STYLED && styleOf(region.style).bushes) {
     const kept = cs.filter((_, i) => !foliage || foliage[i]);
-    for (const b of await bushes(ndom, meshes.flatMap((m) => m.xy), kept, box)) {
+    for (const b of await bushes(ndom!, meshes.flatMap((m) => m.xy), kept, box)) {
       const [lat, lon] = fromXy(b.e, b.n), p = toEnu(lon, lat);
       if (!onDeck([p[0], p[1]]) && !overWater([p[0], p[1]])) shrubs.push([p[0], p[1], b.r, b.h]);
     }
     console.log(`  bushes and hedges: ${shrubs.length}`);
   }
-  console.log(`  ${region.sources === "lgl" ? "ndom1" : "nmpt − nmt"} tree crowns: ${cs.length - masked - bridged - bare - edges - poles} (${masked} dropped on rail land / building sites, ${bridged} on bridges or water${foliage ? `, ${bare} with no foliage on the orthophoto` : ""}${edges ? `, ${edges} tall-building edges` : ""}${poles ? `, ${poles} masts on the roadway` : ""})`);
+  console.log(`  ${region.sources === "lgl" ? "ndom1" : region.sources === "bayern" ? "einzelbäume" : "nmpt − nmt"} tree crowns: ${cs.length - masked - bridged - bare - edges - poles} (${masked} dropped on rail land / building sites, ${bridged} on bridges or water${foliage ? `, ${bare} with no foliage on the orthophoto` : ""}${edges ? `, ${edges} tall-building edges` : ""}${poles ? `, ${poles} masts on the roadway` : ""})`);
 }
 
 // 1c. ZG3D LoD2 buildings. Their heights are surveyed but the terrain is Copernicus (30 m): each building is

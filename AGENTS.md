@@ -48,8 +48,8 @@ the site is Astro + OpenSeadragon.
   overlap (export takes each tile from the area it lies deepest inside; paint reuses the neighbours' windows).
 - **Sources** (`sources` on the region): where buildings, trees and terrain come from beyond OSM. `"tlv"`
   (Tel Aviv municipal GIS), `"lgl"` (LGL Baden-Württemberg LoD2, nDOM1 crowns, DGM1 terrain), `"zg3d"` (Zagreb's
-  LoD2 model), `"gugik"` (Polish GUGiK LoD2, BDOT10k, NMT/NMPT, orthophoto), unset (OSM buildings and trees,
-  Copernicus terrain).
+  LoD2 model), `"gugik"` (Polish GUGiK LoD2, BDOT10k, NMT/NMPT, orthophoto), `"bayern"` (Bavarian LoD2, DGM1 and the
+  Einzelbäume tree inventory), unset (OSM buildings and trees, Copernicus terrain).
 - **Look** (`look` on the region, independent of `sources`: check data with `sources` and the look with `look`,
   never one for the other). `"styled"` (`STYLED` in `page/renderer.ts`; Zagreb too, as the input its painter
   repaints): buildings as meshes with roofs, facade and roof materials, hillshade, ink outlines, ambient
@@ -193,7 +193,8 @@ the render itself (flat massing and aerial photos were both rejected).
 Per-region tables to extend for a new region (until they move into `places.ts`):
 
 - `web/src/scripts/map.ts`: the footer's source links and "Made by" line (`REGION === …`).
-- `web/src/pages/index.astro`: `PEOPLE` (makers), `SOURCES` (links), `PAINTED`.
+- `web/src/authors.ts`: `AUTHORS` (makers, their sites and cities: author pages, "Made by" on cards and maps).
+- `web/src/pages/index.astro`: `SOURCES` (links), `PAINTED`.
 - `pipeline/src/film.ts` `FILMS` (shots per city) and `pipeline/src/tour.ts` `PLACES` (screenshot spots).
 
 ### 6. Run (per area; see README for flags)
@@ -208,6 +209,7 @@ npm run paint -- <area> --center <lat>,<lon>  # painted regions; slow: paint the
 npm run export -- <all areas of the region>   # changed tiles into data/web (cache)
 npm run dev                                    # check the cache over production (http://localhost:<port>/)
 npm run og -- <city-slug>                      # social card web/public/og/<city-slug>.jpg from the tiles (commit it)
+npm run og-pages                               # social cards of the resources and author pages, web/public/og/pages/ (after a new post or author; commit them)
 npm run publish -- <region>                    # only with the user's go-ahead; contributors: to a review bucket (README "Contributing a city")
 npm run deploy                                 # after every publish: pages bake in world.json's file names + preview
 ```
