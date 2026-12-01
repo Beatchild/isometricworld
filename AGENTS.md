@@ -189,7 +189,8 @@ the render itself (flat massing and aerial photos were both rejected).
 Per-region tables to extend for a new region (until they move into `places.ts`):
 
 - `web/src/scripts/map.ts`: the footer's source links and "Made by" line (`REGION === …`).
-- `web/src/pages/index.astro`: `PEOPLE` (makers), `SOURCES` (links), `PAINTED`.
+- `web/src/authors.ts`: `AUTHORS` (makers, their sites and cities: author pages, "Made by" on cards and maps).
+- `web/src/pages/index.astro`: `SOURCES` (links), `PAINTED`.
 - `pipeline/src/film.ts` `FILMS` (shots per city) and `pipeline/src/tour.ts` `PLACES` (screenshot spots).
 
 ### 6. Run (per area; see README for flags)
