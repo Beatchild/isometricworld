@@ -227,16 +227,17 @@ async function main() {
     if (args.force || args.parts) return true;
     const t = mtime(join(outDir, "render", `${x}_${y}.png`));
     if (!t) return ++missing > 0;
-    if (!args.stale) return false;
-    if (groundT > t) return ++stale > 0;
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (mtime(join(outDir, "scene", `${x + dx}_${y + dy}.json`)) > t) return ++stale > 0;
-    return false;
+    let old = groundT > t;
+    for (let dx = -1; dx <= 1 && !old; dx++) for (let dy = -1; dy <= 1 && !old; dy++) old = mtime(join(outDir, "scene", `${x + dx}_${y + dy}.json`)) > t;
+    if (old) stale++;
+    return old && args.stale;
   });
   const [si, sn] = (args.shard ?? "0/1").split("/").map(Number);
   if (!(Number.isInteger(si) && Number.isInteger(sn) && sn >= 1 && si >= 0 && si < sn)) throw new Error(`--shard ${args.shard}: want i/n with 0 <= i < n`);
   const per = Math.ceil(left.length / sn), shardTodo = left.slice(si * per, (si + 1) * per);
   const todo = args.limit ? shardTodo.slice(0, Number(args.limit)) : shardTodo;
   console.log(`${areaName}: ${all.length} tiles, ${left.length} to render${args.force || args.parts ? "" : ` (${missing} missing${args.stale ? `, ${stale} older than ground/scene` : ""})`}${todo.length < left.length ? `, ${todo.length} in this run` : ""}`);
+  if (stale && !args.stale && !args.force && !args.parts) console.log(`  ${stale} tiles older than ground/scene kept: --stale to redraw them`);
 
   const manifestPath = join(outDir, "manifest.json");
   if (!existsSync(join(outDir, "ground", "meta.json"))) throw new Error(`run: npm run ground -- ${areaName}`);
