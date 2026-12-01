@@ -103,15 +103,14 @@ export const AUTHORS: Record<string, Author> = {
     name: "Anthony Simon", url: "https://anthonynsimon.com",
     role: "Founder of GetDeploying",
     bio: [
-      "Anthony builds and runs small software products: GetDeploying, which compares cloud providers and GPUs, RecodeQR for editable, trackable QR codes, and UseWebhook for testing webhooks in the browser.",
-      "He is a co-founder at Cronitor, bootstrapped Panelbear to an acquisition, and led the search team at Stylight. In open source he created bild, a popular image processing library for Go, and Traduora, a translation platform.",
+      "Anthony runs GetDeploying, a site for comparing cloud providers and GPUs, along with RecodeQR and UseWebhook.",
+      "Previously he bootstrapped Panelbear, a web analytics tool acquired by Cronitor, where he joined as a late co-founder, and led search at Stylight. In open source he created bild, an image library for Go, and Traduora, a translation platform.",
     ],
     social: { x: "https://x.com/anthonynsimon", github: "https://github.com/anthonynsimon" },
     projects: [
       { name: "GetDeploying", url: "https://getdeploying.com", text: "Compare cloud providers and GPUs." },
       { name: "RecodeQR", url: "https://recodeqr.com", text: "QR codes you can track and edit." },
       { name: "UseWebhook", url: "https://usewebhook.com", text: "Test webhooks from your browser." },
-      { name: "Cronitor", url: "https://cronitor.io", text: "Alerts for failed cron jobs and downtime." },
     ],
     cities: [{ slug: "munich", title: "Munich" }],
   },
