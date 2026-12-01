@@ -508,6 +508,7 @@ a field: `fetch` (fetches only what is missing, such as `osm-power.json`), then 
 | `constructionSites` | sites with machines and cranes | | on | – | – |
 | `pitchMarkings` | football pitches, tennis courts, running-track lanes | | on | – | – |
 | `graves` | rows of graves in cemeteries | | on | – | – |
+| `greenhouses` | glasshouses (Venlo ridges, panes) and foil tunnels; OSM ones LoD2 lacks built too | LoD2 (ALKIS 2740/2741), `osm-greenhouses.json` | on | – | – |
 | `pathInk` | inked paths, plazas and lots | | on | – | – |
 | `gardens` | hedges, fences, bushes, allotments on property lines | ALKIS (`lgl`) | on | – | – |
 | `treeShadow` | tree shadows over paths and streets | | on | – | – |

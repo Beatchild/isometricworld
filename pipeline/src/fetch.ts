@@ -167,6 +167,15 @@ out body geom;`, area.bbox, FILTERS.buildings);
   writeFileSync(join(dir, "osm-buildings.json"), JSON.stringify(data));
   console.log(`  osm buildings: ${data.elements.length} elements`);
 }
+// preset greenhouses: OSM greenhouses, for the ones LoD2 lacks (foil tunnels and glasshouses ALKIS doesn't count as buildings)
+if (LOD2 && STYLED && styleOf(REGIONS[area.region].style).greenhouses && !existsSync(join(dir, "osm-greenhouses.json"))) {
+  const [s, w, n, e] = area.bbox, b = `(${s},${w},${n},${e})`;
+  const data = await osmQuery(`[out:json][timeout:300];
+(way["building"~"^(greenhouse|glasshouse)$"]${b}; relation["building"~"^(greenhouse|glasshouse)$"]${b};);
+out body geom;`, area.bbox, (type, t) => type !== "node" && /^(greenhouse|glasshouse)$/.test(t.building ?? ""));
+  writeFileSync(join(dir, "osm-greenhouses.json"), JSON.stringify(data));
+  console.log(`  osm greenhouses: ${data.elements.length} elements`);
+}
 // the look's power lines (preset powerLines): the lines with their tower nodes
 if (STYLED && styleOf(REGIONS[area.region].style).powerLines && !existsSync(join(dir, "osm-power.json"))) {
   const [s, w, n, e] = area.bbox, b = `(${s},${w},${n},${e})`;
