@@ -2,8 +2,8 @@
 /** A plain text page (blog, authors): no map, no viewer script, just HTML and a little CSS. */
 import Bar from "./Bar.astro";
 import "../styles/site.css";
-interface Props { title: string; description: string; image?: string; imageAlt?: string; type?: "website" | "article"; jsonLd?: object }
-const { title, description, image = "/og/index.jpg", imageAlt = "Isometric city map from open data", type = "website", jsonLd } = Astro.props;
+interface Props { title: string; description: string; image?: string; imageAlt?: string; type?: "website" | "article"; jsonLd?: object; wide?: boolean }
+const { title, description, image = "/og/index.jpg", imageAlt = "Isometric city map from open data", type = "website", jsonLd, wide = false } = Astro.props;
 const site = Astro.site ?? Astro.url;
 const pageUrl = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), site).href, ogImage = new URL(image, site).href;
 ---
@@ -32,7 +32,7 @@ const pageUrl = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), site).href, 
 		{jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
 		{!import.meta.env.DEV && <script is:inline defer src="/p/s.js" id="pianjs" data-hit-endpoint="/p/v" data-event-endpoint="/p/e" data-session-endpoint="/p/k"></script>}
 	</head>
-	<body class="page">
+	<body class="page" style={wide ? "--w: 960px" : undefined}>
 		<Bar />
 		<main><slot /></main>
 		<style is:global>
@@ -77,7 +77,7 @@ const pageUrl = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), site).href, 
 			.page .people a:hover { border-color: var(--line-hover); text-decoration: none; }
 			.page .people .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.45; }
 			.page .people strong { font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
-			.page .people .role { color: var(--muted); font-size: 14px; }
+			.page .people .role { color: var(--muted); font-size: 14px; text-wrap: balance; }
 			.page .people .mono { color: var(--muted); font-size: 12px; margin-top: 6px; }
 			.page .profile { display: flex; gap: 20px; align-items: center; }
 			.page .profile h1 { margin: 0 0 4px; }
