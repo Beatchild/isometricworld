@@ -2,7 +2,7 @@
  * Build the ground an area stands on, from open data only:
  *   terrain  Copernicus GLO-30 (a surface model: buildings are removed with a morphological
  *            opening + blur, which is plenty for flat Gush Dan), sea/lakes flattened from OSM;
- *            regions with sources "lgl": LGL DGM1 (1 m bare earth, sampled on a 3 m grid, no
+ *            regions with sources "lgl" or "bayern": DGM1 (1 m bare earth, sampled on a 1.5 m grid, no
  *            filtering; Copernicus only where DGM1 has no data), rivers left at their surveyed level;
  *            regions with sources "zg3d": Copernicus fitted to the surveyed base of every ZG3D building
  *            sources "gugik": GUGiK NMT the same way, but still water gets one level and river areas a smoothed
@@ -28,7 +28,8 @@ import { lawns } from "./lawns.ts";
 import { playLayout } from "./playgrounds.ts";
 import { parkLayout } from "./parking.ts";
 import { courtLayout, fitRect } from "../page/ground.ts";
-import { lod2Files, rasterSampler, toUtm } from "./lgl.ts";
+import * as lgl from "./lgl.ts";
+import * as bayern from "./bayern.ts";
 import { parseLod2 } from "./lod2.ts";
 import { DERIVED, RAW, readJson } from "./paths.ts";
 import { REGIONS } from "./places.ts";
@@ -59,8 +60,13 @@ export interface Feature { k: string; r?: P2[][]; l?: P2[]; w?: number; o?: 1; n
 const name = process.argv[2] ?? "tlv-core";
 const area = openArea(name);
 const region = REGIONS[area.region];
-/** 1 m bare-earth terrain (LGL DGM1, GUGiK NMT): a finer grid, no filtering, rivers at their surveyed level. */
-const DGM = region.sources === "lgl" || region.sources === "gugik";
+/** A German state survey's open data (LGL Baden-Württemberg, Bayerische Vermessungsverwaltung): DGM1 terrain and LoD2
+ *  buildings, the same products on the same grid (UTM32, NHN); `survey` reads them. */
+const SURVEY = region.sources === "lgl" || region.sources === "bayern";
+const survey = region.sources === "bayern" ? bayern : lgl;
+const toUtm = lgl.toUtm;
+/** 1 m bare-earth terrain (DGM1, GUGiK NMT): a finer grid, no filtering, rivers at their surveyed level. */
+const DGM = SURVEY || region.sources === "gugik";
 /** Styled look (places.ts `look`): meadows, vineyards, allotments and orchards drawn as their own kinds. */
 const STYLED = region.look === "styled";
 /** Preset `streetDetail`: pavements where OSM maps them, separately mapped ones drawn as such, OSM surfaces. */
@@ -165,9 +171,9 @@ const BRIDGE_DETAIL = STYLED && styleOf(region.style).bridgeDetail;
 const ABUTMENTS = BRIDGE_DETAIL || (STYLED && styleOf(region.style).bridgeAbutments);
 /** Geoid undulation: orthometric (MSL) + this = ellipsoid height (= sea level). */
 const GEOID = region.geoidM;
-/** Terrain grid posting (m) and how far past the area it reaches (deg; the render footprint of an edge tile). LGL:
+/** Terrain grid posting (m) and how far past the area it reaches (deg; the render footprint of an edge tile). DGM1:
  *  1.5 m, so walls between tracks at different levels (4.5 m apart) draw straight instead of as a staircase. */
-const STEP = region.sources === "lgl" ? 1.5 : DGM ? 3 : 10, TMARGIN = DGM ? 0.008 : MARGIN;
+const STEP = SURVEY ? 1.5 : DGM ? 3 : 10, TMARGIN = DGM ? 0.008 : MARGIN;
 const [S, W, N, E] = area.bbox;
 const bb = [S - MARGIN, W - MARGIN, N + MARGIN, E + MARGIN];
 const out = join(DERIVED, name, "ground");
@@ -618,7 +624,7 @@ if (GRAVES) {
         }
         if (set.length > bestSet.length) bestSet = set;
       }
-      graves.push(...bestSet);
+      for (const v of bestSet) graves.push(v); // not push(...bestSet): a big cemetery (Munich's) overflows the call stack
     }
     if (graves.length) { f.g = graves; nCem++; nGraves += graves.length / 4; }
   }
@@ -659,7 +665,7 @@ async function loadDem() {
 
 const dem = await loadDem();
 /** 1 m bare earth at (lat, lon), NaN where it has no data */
-const bare = region.sources === "lgl" ? await rasterSampler("dgm1", tb).then((s) => (lat: number, lon: number) => s.at(...toUtm(lat, lon)))
+const bare = SURVEY ? await survey.rasterSampler("dgm1", tb).then((s) => (lat: number, lon: number) => s.at(...toUtm(lat, lon)))
   : region.sources === "gugik" ? gugikTerrain(tb).atLatLon : null;
 const n = grid.nx * grid.ny;
 let h = new Float32Array(n);
@@ -671,7 +677,7 @@ for (let iy = 0; iy < grid.ny; iy++) for (let ix = 0; ix < grid.nx; ix++) {
   if (Number.isFinite(v)) { h[i] = v; fine[i] = 1; } else h[i] = dem(lat, lon);
 }
 const fineShare = fine.reduce((a, b) => a + b, 0) / n;
-if (DGM) console.log(`  terrain: ${region.sources === "lgl" ? "DGM1" : "NMT"} on ${(fineShare * 100).toFixed(1)}% of the grid, Copernicus elsewhere`);
+if (DGM) console.log(`  terrain: ${SURVEY ? "DGM1" : "NMT"} on ${(fineShare * 100).toFixed(1)}% of the grid, Copernicus elsewhere`);
 /** Separable min / max / box filter with radius r grid cells. */
 function filter(a: Float32Array, r: number, op: "min" | "max" | "mean") {
   const pass = (src: Float32Array, horiz: boolean) => {
@@ -813,7 +819,7 @@ if (region.sources === "gugik") {
   console.log(`  tunnels: ${tunnels} with their cutting under them filled crest to crest (${cells} cells)`);
 }
 
-// track beds (LGL): on the 3 m grid, nodes beside a track in a cutting sit on the cutting wall, so the draped
+// track beds (DGM1: LGL, Bayern): on the 3 m grid, nodes beside a track in a cutting sit on the cutting wall, so the draped
 // track zig-zags up and down. Every open-air track on the ground gets a smooth long profile (lowest DGM1 point
 // across the bed every metre, running median 15 m, then mean 20 m); nodes within the bed + one grid step take it,
 // blending back to the terrain over the next 4 m. Where beds run side by side at different levels, the two profiles
@@ -821,7 +827,7 @@ if (region.sources === "gugik") {
 // step jumps a whole grid cell from row to row and draws a sawtooth cliff). Last, within NEAR m of a track the ground
 // rises or falls at most 1 m per metre from the beds: a survey's retaining wall beside the tracks becomes a 45°
 // embankment running along them (on the 3 m grid a diagonal wall is a staircase, and the tracks on it wobble)
-if (region.sources === "lgl") {
+if (SURVEY) {
   const at = (x: number, y: number) => {
     const fx = Math.max(0, Math.min(grid.nx - 1.001, (x - grid.x0) / STEP)), fy = Math.max(0, Math.min(grid.ny - 1.001, (y - grid.y0) / STEP));
     const ix = Math.floor(fx), iy = Math.floor(fy), ax = fx - ix, ay = fy - iy, v = (a: number, b: number) => h[b * grid.nx + a];
@@ -946,9 +952,9 @@ for (const f of ["roads.json", "rails.json"]) {
   if (!existsSync(join(RAW, name, f))) continue;
   for (const e of readJson(join(RAW, name, f)).elements) if (e.tags?.tunnel === "yes" && e.nodes?.length) portals.add(e.nodes[0]).add(e.nodes.at(-1));
 }
-// LoD2 roofs under the bridge decks (lgl): a deck never runs through a low roof below it (bridges.ts clearRoofs)
+// LoD2 roofs under the bridge decks (lgl, bayern): a deck never runs through a low roof below it (bridges.ts clearRoofs)
 let roofs: ((x: number, y: number) => number) | undefined;
-if (region.sources === "lgl" && graph.some((w) => w.bridge)) {
+if (SURVEY && graph.some((w) => w.bridge)) {
   const G = 10, grid = new Map<string, number[][]>();
   const near = new Set<string>(); // only the 10 m cells round a bridge are indexed
   for (const w of graph) if (w.bridge) for (let i = 1; i < w.l.length; i++) {
@@ -958,7 +964,7 @@ if (region.sources === "lgl" && graph.some((w) => w.bridge)) {
       for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) near.add(`${Math.floor(x / G) + dx}_${Math.floor(y / G) + dy}`);
     }
   }
-  for (const f of lod2Files(area.bbox)) for (const b of parseLod2(f.xml, area.bbox, region.geoidM)) for (let i = 0; i < b.roof.length; i += 9) {
+  for (const f of survey.lod2Files(area.bbox)) for (const b of parseLod2(f.xml, area.bbox, region.geoidM)) for (let i = 0; i < b.roof.length; i += 9) {
     const t = b.roof.slice(i, i + 9);
     for (let gx = Math.floor(Math.min(t[0], t[3], t[6]) / G); gx <= Math.floor(Math.max(t[0], t[3], t[6]) / G); gx++)
       for (let gy = Math.floor(Math.min(t[1], t[4], t[7]) / G); gy <= Math.floor(Math.max(t[1], t[4], t[7]) / G); gy++) {
@@ -1025,7 +1031,7 @@ if (PITCH_MARKINGS) {
 // preset gardens: the buildings of the LoD2 model, read once for the allotments and the house gardens
 if (GARDENS) {
   const dwellings: Array<{ fp: P2[]; fn: string }> = [];
-  for (const f of lod2Files(area.bbox)) for (const b of parseLod2(f.xml, area.bbox, region.geoidM)) dwellings.push({ fp: b.footprint, fn: b.fn });
+  for (const f of survey.lod2Files(area.bbox)) for (const b of parseLod2(f.xml, area.bbox, region.geoidM)) dwellings.push({ fp: b.footprint, fn: b.fn });
   // allotments plot by plot (allotments.ts)
   const lots = allotmentLayout(features, dwellings.map((d) => d.fp));
   for (const f of lots) features.push(f);

@@ -144,6 +144,10 @@ export interface StylePreset {
   /** The post pass's ink: outlines darken a pixel by up to `strength` where the depth creases by `from` m (none) to `to`
    *  m (full) over 2 px; ambient occlusion darkens a fully occluded corner by `ao`. */
   ink: { strength: number; from: number; to: number; ao: number };
+  /** The darkest an OSM `roof:colour` given as a hex value may be drawn (mean of RGB 0…1): darker ones are lifted to it,
+   *  their hue kept. Munich's mappers tagged whole quarters #4a0505 (a near-black maroon for dark red tiles). 0: as
+   *  mapped (pulled 25 % towards their grey, as every hex roof colour). */
+  roofFloor: number;
   /** Ink also where the surface turns (ridges, hips, roof meets wall, wall meets ground), not only at depth steps:
    *  up to this strength, as AI repaints line every edge of a house. 0: depth steps only. */
   creaseInk: number;
@@ -164,7 +168,7 @@ const PL_HOMES = [
 ];
 
 /** Stuttgart (the first styled region): contact shadows only. */
-const STUTTGART: StylePreset = { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, concreteYards: true, industrialYards: true, crops: true, softGrass: true, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 } };
+const STUTTGART: StylePreset = { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, concreteYards: true, industrialYards: true, crops: true, softGrass: true, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, roofFloor: 0 };
 
 export const STYLES = {
   /** Stuttgart (the first styled region): contact shadows only. */
@@ -225,7 +229,11 @@ export const STYLES = {
     creaseInk: 0,
     eavesShadow: false,
     sawtoothRoofs: 0,
+    roofFloor: 0,
   },
+  /** Munich: Stuttgart's look as of 2026-11-30, copied, not spread, so a later Stuttgart feature never changes Munich
+   *  unasked; mapped roof colours no darker than a named "black" roof. */
+  munich: { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, roofFloor: 0.3 },
 } satisfies Record<string, StylePreset>;
 
 export type StyleName = keyof typeof STYLES;

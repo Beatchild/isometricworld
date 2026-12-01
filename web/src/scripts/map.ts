@@ -636,7 +636,9 @@ const licenceCredits = [
         `<a href="https://data.gov.hr/otvorena-dozvola">Otvorena dozvola</a>, izmijenjeno`]
       : REGION === "wieliczka" // GUGiK (PZGiK material, CC BY 4.0) requires this notice: "prepared from the national geodetic and cartographic resource"
         ? [`Opracowano na podstawie materiałów państwowego zasobu geodezyjnego i kartograficznego (<a href="https://www.geoportal.gov.pl/">GUGiK</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)`]
-        : [`<a href="https://opendatasource.tel-aviv.gov.il/">Tel Aviv-Yafo Municipality</a>`]),
+        : REGION === "munich" // CC BY 4.0: the wording the Bayerische Vermessungsverwaltung asks for, the licence, the change notice
+          ? [`Bayerische Vermessungsverwaltung – <a href="https://www.geodaten.bayern.de">www.geodaten.bayern.de</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (verändert)`]
+          : [`<a href="https://opendatasource.tel-aviv.gov.il/">Tel Aviv-Yafo Municipality</a>`]),
   `<span title="© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA">Copernicus DEM</span>`,
   // painted regions say so (their credits in places.ts carry the label for clips too)
   ...(REGIONS[REGION].credits.some((c) => /painted with ai/i.test(c)) ? ["Painted with AI"] : []),
@@ -662,6 +664,8 @@ const moreCredits = [
         ? `Made by ${maker("https://kulpinski.dev", "Piotr Kulpiński")} with ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`
       : REGION === "wieliczka" // the Wieliczka region was built by Maciek Chmura
         ? `Made by ${maker("https://maciek.cloud/", "Maciek Chmura")} with ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`
+      : REGION === "munich" // the Munich region was built by anthonynsimon
+        ? `Made by ${maker("https://anthonynsimon.com", "anthonynsimon")} with ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`
         : `Made by ${maker("https://dmytrokrasun.com", "Dmytro Krasun")}`,
 ];
 // each credit stays on one line; the separator rides at the end of the previous one so no line starts with "·"

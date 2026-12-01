@@ -87,3 +87,22 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   photo (qwesy qwesy), cropped to its left part so the PORSCHE lettering isn't in the input. art-sa.png: an earlier
   version from a CC BY-SA photo, not used (the map stays CC BY). Smaller tries (art-ccby2 and a rescale) looked worse:
   kept the full height (art-ccby1 = art). Key 8.9 %.
+- `oktoberfest` (munich-core, the Oktoberfest on the Theresienwiese): portrait frame -9104,-1705,2600,3900 (the lot's
+  OSM outline, north up), `--base render --style reference-simple.png`, no refs, no edits. First try accepted (match
+  0.46: the city around was repainted, the key drops it; the drop tower and Ferris wheel came out ~1.5× too tall).
+  Key mask 50.8 %: the fair and the ring of trees inside the lot. Not painted window by window: cutouts.json uses the
+  overview itself (`key.art`), stretched ~2.5× to native scale, so it is soft at full zoom. One window painted over the
+  guide as a test (`windows-cutout-oktoberfest/-9_0.png`, match 0.84) is not used.
+- `altstadt` (munich-core, the old town inside the Altstadtring), painted in halves, ~2.2× to native scale:
+  1. `altstadt`: one overview of the whole frame -3426,-4160,6252,4168 (`--base render`), the colour guide (match 0.68).
+  2. `altstadt-nw|ne|sw|se`: four overlapping 3426×2284 frames (nw -3426,-4160 · ne -600,-4160 · sw -3426,-2276 ·
+     se -600,-2276), each `--base render --ref <its crop of the overview>` (landmark-altstadt/ref-<piece>.png); matches
+     0.70, 0.78, 0.84, 0.87. Their prompts are the overview's with "match ref1.png building by building".
+  3. `frauenkirche` (frame -1435,-2704,1536,1024) and `neues-rathaus` (-670,-2324,1536,1024): native scale, `--ref` their
+     crop of the overview, then `key` (masks 11.3 %, 9.8 %; matches 0.70, 0.74).
+  4. `npm -w pipeline exec tsx src/mosaic.ts munich-core altstadt` (`altstadt/mosaic.json`): seams cut through the
+     overlaps, the two landmarks' paintings pasted over their frames (else the pieces' own, shifted copies of them peek
+     out: a third onion dome), → landmark-altstadt-mosaic/. In cutouts.json: `altstadt` (that art, feather 60) first,
+     then the two landmarks (grow 5, feather 4, edge out).
+  The facade notes for both landmarks are also in paint.ts `FACADES`, for painting windows there.
+

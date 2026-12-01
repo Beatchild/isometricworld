@@ -56,6 +56,7 @@ const SOURCE: Record<string, string> = {
   tlv: "Tel Aviv-Yafo Municipality open data",
   lgl: "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0 (LoD2, DGM1, nDOM1, ALKIS; verändert) · Datengrundlage: MLR (2025), dl-de/by-2-0 (FIONA; verändert)",
   zg3d: "Grad Zagreb, ZG3D 2022, data.zagreb.hr (Otvorena dozvola; izmijenjeno)",
+  bayern: "Bayerische Vermessungsverwaltung – www.geodaten.bayern.de, CC BY 4.0 (LoD2, DGM1, Einzelbäume; verändert)",
   gugik: "Opracowano na podstawie materiałów państwowego zasobu geodezyjnego i kartograficznego (GUGiK: modele 3D budynków LoD1/LoD2, BDOT10k, NMT, NMPT, ortofotomapa)",
 };
 // a region without its own source (OSM only) credits OSM and the terrain
