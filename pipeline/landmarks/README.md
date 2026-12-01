@@ -87,3 +87,15 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   photo (qwesy qwesy), cropped to its left part so the PORSCHE lettering isn't in the input. art-sa.png: an earlier
   version from a CC BY-SA photo, not used (the map stays CC BY). Smaller tries (art-ccby2 and a rescale) looked worse:
   kept the full height (art-ccby1 = art). Key 8.9 %.
+- `planetarium` (stuttgart-core, the Carl-Zeiss-Planetarium in the Mittlerer Schlossgarten: hexagonal hall, hexagonal
+  wing, open steel space-frame pyramid): native frame 967,441,1536,1024, `--base render --aerial --aerial-source city
+  --style reference-simple.png` (aerial-city already draped there), no photo refs. LoD2 has only a flat box and no
+  pyramid: the prompt calls it rough massing and takes outline and roofs from the orthophoto, the pyramid as text; the
+  orthophoto's Stuttgart 21 site around it is kept out ("do NOT paint the construction site"). First try accepted
+  (match 0.99); the pyramid's height is the model's (no source found). Key 1.8 %.
+- `rbk` (stuttgart-north-east, Robert-Bosch-Krankenhaus): native frame 14524,2212,1536,1024, same flags, aerial-city
+  draped with `aerial.ts --near 48.81409,9.18659 --radius 1 --source city`, no photo refs. Replaces the earlier window
+  painting masked by the OSM hospital lot (lot 5385339: the whole grounds came out beige); its `at`/`window`/`lot`
+  were removed from the cutouts.json entry, which now has only the key. First try accepted (match 0.68: the hospital is
+  redrawn, the surroundings kept). Key 28 %: wings, courtyards, the round building, the car park block, the helipad
+  block. The beige around the campus is OSM landuse=construction (ways 1205147996, 1575863200), not the painting.
