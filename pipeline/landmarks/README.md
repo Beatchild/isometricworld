@@ -143,3 +143,11 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   isn't an OSM node, its info board and ticket booth are). The first try drew the theatre from straight above with
   the seats on the wrong side; repainted with "same isometric view, sunken bowl, seating only along its north-east
   side, arena lower left": match 0.98. Key keeps the tower and the theatre: 1.9 %.
+- `esslingen-dionys` and `esslingen-burg` (stuttgart-south-east, which holds Esslingen's old town: lon 9.306 is west
+  of metro-east-south's edge): Stadtkirche St. Dionys, native frame -24781,21650,1536,1024 (raised for the towers),
+  and the Esslinger Burg's wall, Dicker Turm and gate towers, native frame -23818,22250,1536,1024, both `--base render
+  --aerial --aerial-source lgl --style reference-simple.png` (aerial-lgl draped with `aerial.ts stuttgart-south-east
+  --near 48.7435,9.3080 --radius 2 --source lgl`). Both first try (match 0.94). The render had a mint-green block for
+  the church and only a lone round tower for the Burg; the prompts describe the two towers joined by the bridge, and
+  the covered wall walk "exactly where image 4 shows the long line of red-brown roof". The towers came out at the
+  north-west end (in reality they flank nave and choir); accepted. Keys 3.5 % and 2.7 %.
