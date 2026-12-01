@@ -11,7 +11,7 @@
  *    --at (default: the canary's centre) taken on the running dev server. Their paths are printed: look at them while
  *    the rest builds, stop the run if they are wrong.
  * 2. Every area is checked, and the run stops at the first that fails:
- *    - render after ground/scene must have tiles to render (render.ts redraws tiles older than their ground/scene);
+ *    - render after ground/scene must have tiles to render (render.ts --stale redraws tiles older than their ground/scene);
  *    - a few sample tiles are compared before/after and the share of changed pixels logged (0 % everywhere: the
  *      change did not reach the pictures, a warning);
  * 3. The export at the end must encode tiles.
@@ -49,7 +49,7 @@ if (!areas.includes(canary)) throw new Error(`--canary ${canary} is not one of t
 const order = [canary, ...areas.filter((a) => a !== canary)];
 
 /** the region's areas for export: production's world.json order, else the cache's; new ones after */
-const published: unknown = await fetch(`${HOSTING.origin}/regions/${region}/data/world.json`)
+const published: unknown = await fetch(`${HOSTING.origin}/regions/${region}/data/world.json?t=${Date.now()}`)
   .then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
 function exportList(): string[] {
@@ -106,7 +106,7 @@ async function build(area: string) {
     for (const l of out.split("\n")) if (/^\s*(crops|fields|gardens|football goals):/.test(l)) console.log(`    ${l.trim()}`);
   }
   const before = samples(area);
-  const out = run("render", [area, "-j", "2"], `${area}-render.log`);
+  const out = run("render", [area, "-j", "2", "--stale"], `${area}-render.log`);
   // cut-out tiles (painted landmarks) are composed over the render: recompose them, or the old render shows around each landmark
   if (existsSync(join(DERIVED, area, "cutouts.json"))) run("cutout", [area], `${area}-cutout.log`);
   const m = out.match(/(\d+) tiles, (\d+) to render/);
