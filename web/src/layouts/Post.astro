@@ -8,6 +8,8 @@ const author = AUTHORS[p.author];
 if (!author) throw new Error(`unknown author ${p.author} (web/src/authors.ts)`);
 const site = Astro.site ?? Astro.url;
 const url = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), site).href;
+// the social card (pipeline/src/ogpages.ts): og/pages/blog/<slug>.jpg
+const slug = Astro.url.pathname.replace(/\/$/, "").split("/").pop();
 const others = posts().filter((o) => !url.endsWith(o.url));
 const jsonLd = {
   "@context": "https://schema.org", "@type": "BlogPosting",
@@ -18,7 +20,7 @@ const jsonLd = {
 };
 const date = new Date(p.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 ---
-<Page title={`${p.title} · IsometricCity.com`} description={p.description} image={p.image} imageAlt={p.imageAlt} type="article" jsonLd={jsonLd}>
+<Page title={`${p.title} · IsometricCity.com`} description={p.description} image={`/og/pages/blog/${slug}.jpg`} imageAlt={p.title} type="article" jsonLd={jsonLd}>
 	<article>
 		<h1>{p.title}</h1>
 		<p class="meta">By <a href={`/authors/${p.author}`}>{author.name}</a> · <time datetime={p.date}>{date}</time></p>

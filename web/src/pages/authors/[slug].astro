@@ -25,7 +25,7 @@ const ref = (href: string) => {
 const cities = a.cities.map((c) => c.title).join(", ");
 ---
 <Page title={`${a.name} · IsometricCity.com`} description={`${a.name}, ${a.role.charAt(0).toLowerCase()}${a.role.slice(1)}, built the isometric city map of ${cities}.`}
-	image={`/og/${a.cities[0].slug}.jpg`} jsonLd={jsonLd}>
+	image={`/og/pages/authors/${slug}.jpg`} imageAlt={`${a.name}, ${a.role}`} jsonLd={jsonLd}>
 	<div class="profile">
 		<img class="avatar" src={`/authors/${slug}.jpg`} alt={a.name} width="96" height="96" />
 		<div>

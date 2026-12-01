@@ -205,6 +205,7 @@ npm run paint -- <area> --center <lat>,<lon>  # painted regions; slow: paint the
 npm run export -- <all areas of the region>   # changed tiles into data/web (cache)
 npm run dev                                    # check the cache over production (http://localhost:<port>/)
 npm run og -- <city-slug>                      # social card web/public/og/<city-slug>.jpg from the tiles (commit it)
+npm run og-pages                               # social cards of the resources and author pages, web/public/og/pages/ (after a new post or author; commit them)
 npm run publish -- <region>                    # only with the user's go-ahead; contributors: to a review bucket (README "Contributing a city")
 npm run deploy                                 # after every publish: pages bake in world.json's file names + preview
 ```
