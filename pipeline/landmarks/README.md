@@ -110,3 +110,16 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   `aerial.ts --near 48.77196,9.17292 --radius 1 --source city`, no photo refs. The render's single beige box repainted
   after the orthophoto: roof garden, the small blocks on it, solar panels. First try accepted (match 0.84); the base
   reads a little lower than LoD2. Key 12.6 %.
+- `marienplatz` (stuttgart-core, the square in Stuttgart-Süd: paving, round pavilion, tree rows, the rack railway's
+  valley stop): native frame -6150,-4781,1536,1024, `--base render --aerial --aerial-source city --style
+  reference-simple.png`, aerial-city draped with `aerial.ts --near 48.76417,9.16813 --radius 1 --source city`. First
+  try accepted (match 0.96). A ground landmark: the key keeps the paved square, what stands on it and its trees; the
+  streets, the rail bridge and all buildings around stay rendered. Key 7.6 %.
+- `ludwigsburg-schloss` and `ludwigsburg-garten` (metro-north-east, Residenzschloss Ludwigsburg and the formal south
+  garden of the Blühendes Barock beside it): two separate native frames, palace 50972,10330,1536,1024, garden
+  49894,10214,1536,1024, `--base render --aerial --aerial-source lgl --style reference-simple.png` (aerial-lgl draped
+  with `aerial.ts --near 48.8993,9.1984 --radius 2 --source lgl`; the city orthophoto doesn't reach Ludwigsburg). Both
+  first try (match 0.72, 0.71). The frames overlap at the palace's west wing; the keys don't: the garden key makes
+  the palace magenta, the palace key drops the terrace. Keys 24 % (wings and paved courtyards) and 58.9 % (terrace,
+  parterres, basin, lawns, avenues). The round basin stays water as in the render (greenish in the orthophoto). Not
+  done: the small parterre east of the palace, the landscape park, the Märchengarten.
