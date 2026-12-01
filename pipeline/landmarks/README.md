@@ -99,3 +99,14 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   were removed from the cutouts.json entry, which now has only the key. First try accepted (match 0.68: the hospital is
   redrawn, the surroundings kept). Key 28 %: wings, courtyards, the round building, the car park block, the helipad
   block. The beige around the campus is OSM landuse=construction (ways 1205147996, 1575863200), not the painting.
+- `rotebuehlbau` (stuttgart-core, the former infantry barracks of 1827–1843 at Rotebühlplatz, today tax offices, with
+  the modern Treffpunkt Rotebühlplatz at its south-east corner): native frame -1602,-3800,1536,1024, `--base render
+  --aerial --aerial-source city --style reference-simple.png` (aerial-city already draped there), no photo refs. LoD2's
+  flat grey and teal roofs repainted as the orthophoto's red-brown and dark grey hipped roofs; facade details (plaster,
+  window rows, cornice) are the prompt's, no open facade source found. First try accepted (match 0.85). Key 17 %:
+  the four wings and the corner building; the courtyard car park stays rendered.
+- `gerber` (stuttgart-core, Das Gerber, the 2014 shopping centre on Sophienstraße with offices and flats on its roof,
+  OSM way 255489738): native frame -3091,-3330,1536,1024, same flags, aerial-city draped for column -4 with
+  `aerial.ts --near 48.77196,9.17292 --radius 1 --source city`, no photo refs. The render's single beige box repainted
+  after the orthophoto: roof garden, the small blocks on it, solar panels. First try accepted (match 0.84); the base
+  reads a little lower than LoD2. Key 12.6 %.
