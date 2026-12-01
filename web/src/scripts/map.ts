@@ -652,15 +652,15 @@ const moreCredits = [
   // the method to recreate the derived database (ODbL) and the code
   `<a href="https://github.com/krasun/isometricworld">Source</a>`,
   REGION === "stuttgart" // the Stuttgart region was built by Lukas Hermann
-    ? `Made by ${maker("lukas-hermann", "Lukas Hermann")} with ${maker("dmytro-krasun", "Dmytro Krasun")}`
+    ? `Made by ${maker("lukas-hermann", "Lukas Hermann")}`
     : REGION === "zagreb" // the Zagreb region was built by Andrej Šimunaj (ZeroPointStudio)
-      ? `Made by ${maker("andrej-simunaj", "Andrej Šimunaj")} with ${maker("dmytro-krasun", "Dmytro Krasun")}`
+      ? `Made by ${maker("andrej-simunaj", "Andrej Šimunaj")}`
       : REGION === "wieliczka" && document.body.dataset.city === "krakow" // Kraków, a city of the Wieliczka region, by Piotr Kulpiński
-        ? `Made by ${maker("piotr-kulpinski", "Piotr Kulpiński")} with ${maker("dmytro-krasun", "Dmytro Krasun")}`
+        ? `Made by ${maker("piotr-kulpinski", "Piotr Kulpiński")}`
       : REGION === "wieliczka" // the Wieliczka region was built by Maciek Chmura
-        ? `Made by ${maker("maciek-chmura", "Maciek Chmura")} with ${maker("dmytro-krasun", "Dmytro Krasun")}`
+        ? `Made by ${maker("maciek-chmura", "Maciek Chmura")}`
       : REGION === "munich" // the Munich region was built by Anthony Simon
-        ? `Made by ${maker("anthony-simon", "Anthony Simon")} with ${maker("dmytro-krasun", "Dmytro Krasun")}`
+        ? `Made by ${maker("anthony-simon", "Anthony Simon")}`
         : `Made by ${maker("dmytro-krasun", "Dmytro Krasun")}`,
 ];
 // each credit stays on one line; the separator rides at the end of the previous one so no line starts with "·"

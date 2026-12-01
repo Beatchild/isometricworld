@@ -37,7 +37,7 @@ export const AUTHORS: Record<string, Author> = {
       { name: "Puppeteer Guide", url: "https://puppeteer.guide", text: "A guide to the Puppeteer library." },
       { name: "Is Software Solved", url: "https://issoftwaresolved.com/", text: "How ready AI is to do software work." },
     ],
-    cities: [{ slug: "tel-aviv-yafo", title: "Tel Aviv-Yafo" }, { slug: "munich", title: "Munich" }],
+    cities: [{ slug: "tel-aviv-yafo", title: "Tel Aviv-Yafo" }],
   },
   "lukas-hermann": {
     name: "Lukas Hermann", url: "https://lukashermann.dev/",
