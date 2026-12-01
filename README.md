@@ -152,6 +152,7 @@ and uploads only the part it touches.
 
 ```sh
 npm run archive -- <region>          # upload what is new or changed (all areas of the region); `shared`: the rest of data/raw
+npm run archive -- <region> --only derived/<area>/landmark-x,derived/<area>/cutout   # just these paths (a repaint; --dry counts first)
 npm run archive -- <region> --verify # every entry is in the bucket with its size; 40 random files downloaded and hashed
 npm run pull -- <region> shared      # the small files: manifests, ground, height passes, scene, raw sources, paint.json…
 npm run pull -- <region> --near <lat>,<lon> --radius 1   # + renders, paintings and windows of a patch
