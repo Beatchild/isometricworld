@@ -37,6 +37,7 @@ export const AUTHORS: Record<string, Author> = {
       { name: "Open Graph Debugger", url: "https://opengraphdebug.com", text: "Validate your Open Graph tags." },
       { name: "Puppeteer Guide", url: "https://puppeteer.guide", text: "A guide to the Puppeteer library." },
       { name: "Is Software Solved", url: "https://issoftwaresolved.com/", text: "How ready AI is to do software work." },
+      { name: "Shops Gallery", url: "https://shops.gallery/", text: "An inspiration gallery of ecommerce website designs." },
     ],
     cities: [{ slug: "tel-aviv-yafo", title: "Tel Aviv-Yafo" }],
   },
