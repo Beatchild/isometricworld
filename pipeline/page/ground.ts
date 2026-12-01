@@ -6,7 +6,8 @@
  */
 
 import { sitePlan, sunk } from "./sites.ts";
-import { softGrass, drawCrop } from "./crops.ts";
+import { softGrass, drawCrop, vineTextured } from "./crops.ts";
+import { CROPS } from "../src/crops.ts";
 
 type P2 = [number, number];
 /** b: a bridge with its own deck (bridges.ts): drawn on the deck canvas, not the ground */
@@ -374,7 +375,9 @@ export function drawGround(
     else if (k === "pitch" && f.v === 2) { ctx.save(); ctx.clip("evenodd"); tennisMarks(ctx, f.r!, f.s, f.g ?? courtLayout(f.r!), SHADOW_DIR); ctx.restore(); }
     else if (k === "pitch") { ctx.lineWidth = 0.25; ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.stroke(); }
     if ((k === "parking" || k === "pitch") && styled && pathInk) inkedEdge(f.r!); // lots, pitches and courts: ink and inner shadow
-    if (k === "vineyard") {   // vine rows ~2 m apart, up and down the slope (drawn north-south: most Stuttgart slopes face south)
+    if (k === "vineyard" && vineTextured()) { // preset crops: the vineyard as one vine field, rows down its fall line (ground.ts f.p)
+      drawCrop(ctx, { k: "crop", r: [f.r![0]], v: CROPS.indexOf("vines"), p: f.p ?? Math.PI / 2, n: 0 }, [x0, y0, x1, y1], null, SHADOW_DIR);
+    } else if (k === "vineyard") {   // vine rows ~2 m apart, up and down the slope (drawn north-south: most Stuttgart slopes face south)
       ctx.save(); ctx.clip("evenodd");
       const [bx0, by0, bx1, by1] = bounds(f.r!);
       ctx.lineWidth = 0.7; ctx.strokeStyle = "#6f8a3a"; ctx.setLineDash([]);

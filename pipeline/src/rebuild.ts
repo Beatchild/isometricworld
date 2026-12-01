@@ -17,7 +17,7 @@
  * 3. The export at the end must encode tiles.
  *
  * Runs at nice 15. Logs and screenshots: data/rebuild/<date-time>/. Export takes the region's full area list, in
- * the order of the cached (or else published) world.json: one area alone would shrink the map.
+ * the order of the published (or else cached) world.json: one area alone would shrink the map.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { AREAS } from "./areas.ts";
 import { DATA, DERIVED, CHROME, CHROME_ARGS, siteUrl } from "./paths.ts";
+import { HOSTING } from "./hosting.ts";
 
 const STEPS = ["ground", "scene", "render"] as const;
 const argv = process.argv.slice(2);
@@ -47,11 +48,15 @@ const canary = opt("canary") ?? areas[0];
 if (!areas.includes(canary)) throw new Error(`--canary ${canary} is not one of the areas being rebuilt`);
 const order = [canary, ...areas.filter((a) => a !== canary)];
 
-/** the region's areas for export: the cached world.json's order (= what was published), new ones after */
+/** the region's areas for export: production's world.json order, else the cache's; new ones after */
+const published: unknown = await fetch(`${HOSTING.origin}/regions/${region}/data/world.json`)
+  .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
 function exportList(): string[] {
-  for (const f of [join(DATA, "web", "regions", region, "data", "world.json"), join(DATA, "web-state", `${region}.json`)]) {
-    if (!existsSync(f)) continue;
-    const raw: unknown = JSON.parse(readFileSync(f, "utf8")).areas;
+  const local = [join(DATA, "web", "regions", region, "data", "world.json"), join(DATA, "web-state", `${region}.json`)];
+  for (const f of [published, ...local]) {
+    if (typeof f === "string" && !existsSync(f)) continue;
+    const raw: unknown = (typeof f === "string" ? JSON.parse(readFileSync(f, "utf8")) : (f as { areas?: unknown } | null))?.areas;
     const listed = Array.isArray(raw) ? raw.map((a) => (typeof a === "string" ? a : a?.id)).filter((a): a is string => typeof a === "string") : [];
     if (listed.length) return [...listed.filter((a) => regionAreas.includes(a)), ...regionAreas.filter((a) => !listed.includes(a))];
   }
