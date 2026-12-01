@@ -72,7 +72,7 @@ const pageUrl = new URL(Astro.url.pathname.replace(/(.)\/$/, "$1"), site).href, 
 			/* people: a card per author on /authors, the profile head on their page */
 			.page .avatar { border-radius: 50%; object-fit: cover; background: var(--card); border: 1px solid var(--line); flex: none; }
 			.page .people { list-style: none; padding: 0; margin: 32px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
-			.page .people a { display: flex; gap: 14px; align-items: flex-start; height: 100%; box-sizing: border-box; padding: 16px; border: 1px solid var(--line);
+			.page .people a { display: flex; gap: 14px; align-items: center; height: 100%; box-sizing: border-box; padding: 16px; border: 1px solid var(--line);
 				border-radius: 12px; background: var(--card); color: var(--text); transition: border-color 0.15s; }
 			.page .people a:hover { border-color: var(--line-hover); text-decoration: none; }
 			.page .people .who { display: flex; flex-direction: column; gap: 2px; min-width: 0; line-height: 1.45; }
