@@ -123,3 +123,23 @@ pasted back by box are listed per landmark below, so a landmark can be recreated
   the palace magenta, the palace key drops the terrace. Keys 24 % (wings and paved courtyards) and 58.9 % (terrace,
   parterres, basin, lawns, avenues). The round basin stays water as in the render (greenish in the orthophoto). Not
   done: the small parterre east of the palace, the landscape park, the Märchengarten.
+- `schillerplatz` fix (stuttgart-core): the low green-roofed render wing in front of the Altes Schloss's south-west
+  side showed below the painted wall. Rectangle 730,780–860,915 painted white into `landmark-schillerplatz/mask.png`
+  (frame px) so the painting's pavement covers it; the old mask is kept as `mask-before-wingfix.png`.
+- `markthalle` (stuttgart-core, Markthalle Stuttgart): native frame -1701,-1600,1536,1024, `--base render --aerial
+  --aerial-source city --style reference-simple.png`. The first try kept the LoD2 flat box: back end cut off, a grey
+  flat roof left, the skylight off-centre. Repainted with the shape spelled out (one symmetric hall, hipped back end,
+  skylight centred along the ridge "exactly as image 4"): match 0.96. Key keeps the hall and its awnings; the Altes
+  Schloss beside it is magenta. Key 4.1 %.
+- `rosenstein` (stuttgart-core, Schloss Rosenstein): native frame 7107,5420,1536,1024, `--base render --aerial
+  --aerial-source city --style reference-simple.png` (aerial-city column 6 draped with `aerial.ts --near
+  48.80053,9.2045 --radius 1 --source city`). First try (match 0.93). Replaces the old window painting (`at`/`window`
+  removed from its cutouts entry). Key keeps the palace, terrace, oval basin and the Rosengarten: 7.2 %. The basin
+  stays water as in the render (dry in the orthophoto). The Rosensteinpark itself stays rendered: the render already
+  follows the orthophoto, a painting would only redraw meadows.
+- `killesberg` (stuttgart-core, Killesbergturm and the Freilichtbühne in the Höhenpark): native frame
+  11487,-1650,1536,1024 (raised for the tower), `--base render --aerial --aerial-source city --style
+  reference-simple.png` (aerial-city draped with `aerial.ts --near 48.8053,9.1710 --radius 1 --source city`; the tower
+  isn't an OSM node, its info board and ticket booth are). The first try drew the theatre from straight above with
+  the seats on the wrong side; repainted with "same isometric view, sunken bowl, seating only along its north-east
+  side, arena lower left": match 0.98. Key keeps the tower and the theatre: 1.9 %.
