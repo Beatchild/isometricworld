@@ -7,6 +7,8 @@
  *   npm run export -- zagreb --partial              # from the renders/paintings on this machine only (a patch
  *                                                   # pulled from the archive, archive.ts); every other tile stays
  *                                                   # as published
+ *   npm run export -- tbilisi-north --partial --drop-outside   # also leave out published tiles outside the region's
+ *                                                   # outline (after an outline is added or moved)
  *
  * All areas must belong to one region. Only files that differ from what is published (R2) are
  * written, into the local cache data/web/regions/<region>/ (served by `npm run dev` over production;
@@ -39,7 +41,7 @@ import { createHash } from "node:crypto";
 import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import sharp from "sharp";
-import { AREAS, groundH, areaPolygon, inside, insideDistance, openArea } from "./areas.ts";
+import { AREAS, groundH, areaPolygon, inside, insideDistance, openArea, tileInShape } from "./areas.ts";
 import { outlineEdgeDistance, outlinePixels } from "./outline.ts";
 import * as outlineModule from "./outline.ts";
 import { CAMERA, activeRegion, axes, camera, ecefToEnu, enuHeight, enuToLlh, enuToPixel, llhToEcef, llhToPixel } from "./camera.ts";
@@ -1569,7 +1571,11 @@ async function main() {
       const m = rel.match(/^([^/]+)\/paint\/(-?\d+_-?\d+)\.png$/);
       if (m && areas.includes(m[1])) painted.add(m[2] as Key);
     }
-    const mapNative = native("map"), photoNative = native("photo"), here = { photo: photo.size, art: art.size };
+    // --drop-outside: published tiles that no longer touch the region's outline (one added or moved since) are left
+    // out, as render skips them
+    const inShape = (k: Key) => !process.argv.includes("--drop-outside") || tileInShape(...parse(k), shape);
+    const mapNative = new Set([...native("map")].filter(inShape)), photoNative = new Set([...native("photo")].filter(inShape));
+    const here = { photo: photo.size, art: art.size };
     for (const k of photoNative) if (!photo.has(k)) photo.set(k, REMOTE);
     for (const k of painted) if (mapNative.has(k) && !art.has(k)) art.set(k, REMOTE); // a local render never replaces a painting
     for (const k of mapNative) if (!photo.has(k) && !art.has(k) && !cut.has(k)) mapOnly.set(k, REMOTE);

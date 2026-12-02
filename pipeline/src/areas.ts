@@ -120,6 +120,13 @@ export const AREAS: Record<string, Area> = {
   "tbn-ponichala": { title: "Ponichala", region: "tbilisi-north", bbox: [41.614, 44.880, 41.676, 44.944] },
   "tbn-krtsanisi": { title: "Krtsanisi · Ortachala", region: "tbilisi-north", bbox: [41.660, 44.742, 41.696, 44.830] },
   "tbn-sea": { title: "Tbilisi Sea", region: "tbilisi-north", bbox: [41.716, 44.854, 41.782, 44.912] },
+  // The rest of the city inside its outline (places.ts) where the ground stays below ~1000 m, the top of the height
+  // pass: the hills west of Saburtalo and Dighomi, the slopes south of Krtsanisi, east of the Tbilisi Sea up to the
+  // ridge, and the whole airport. The mountains south-west of Mtatsminda and the ridge north-east of the Sea stay out.
+  "tbn-far-west": { title: "Lisi · Dighomi hills", region: "tbilisi-north", bbox: [41.728, 44.668, 41.820, 44.746] },
+  "tbn-south": { title: "Krtsanisi slopes · Ponichala west", region: "tbilisi-north", bbox: [41.638, 44.790, 41.664, 44.886] },
+  "tbn-sea-east": { title: "East of the Tbilisi Sea", region: "tbilisi-north", bbox: [41.720, 44.905, 41.748, 45.020] },
+  "tbn-airport": { title: "Tbilisi International Airport", region: "tbilisi-north", bbox: [41.628, 44.935, 41.668, 45.005] },
   /** Wieliczka test patch: Rynek Górny, Zamek Żupny, the Regis, Daniłowicza and Kinga shafts, the graduation
    *  tower, the Rynek-Kopalnia station, St Clement's and St Sebastian's (~1.2 × 1.4 km). */
   "wieliczka-rynek": { title: "Wieliczka · Rynek Górny · Kopalnia", region: "wieliczka", bbox: [49.977, 20.049, 49.988, 20.068] },
@@ -212,11 +219,16 @@ export function inside([x, y]: Pt, poly: Pt[]) {
   return c;
 }
 
+/** Whether render tile (tx, ty) touches the region's outline (its corners or centre inside; true without one). */
+export function tileInShape(tx: number, ty: number, shape: Pt[][] | null) {
+  const T = CAMERA.tile;
+  return !shape || [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].some(([a, b]) => shape.some((r) => inside([(tx + a) * T, (ty + b) * T], r)));
+}
+
 /** Render tiles whose centre lies inside the area outline (and that touch the region's outline, if it has one). */
 export function areaTiles(bbox: [number, number, number, number]) {
-  const poly = areaPolygon(bbox), shape = outlinePixels(), T = CAMERA.tile;
-  const inShape = (tx: number, ty: number) => !shape || [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]
-    .some(([a, b]) => shape.some((r) => inside([(tx + a) * T, (ty + b) * T], r)));
+  const poly = areaPolygon(bbox), shape = outlinePixels();
+  const inShape = (tx: number, ty: number) => tileInShape(tx, ty, shape);
   const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]);
   const out: Array<[number, number]> = [];
   for (let ty = Math.floor(Math.min(...ys) / CAMERA.tile); ty <= Math.floor(Math.max(...ys) / CAMERA.tile); ty++)

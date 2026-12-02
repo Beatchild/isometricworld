@@ -388,6 +388,16 @@ export const REGIONS: Record<string, Region> = {
     effects: { fly: true, clouds: true, search: true },
     searchNames: ["name:en"], // OSM names are in Georgian script: "რუსთაველის გამზირი" is found as "Rustaveli Avenue" too
     life: { vehicles: "detailed", foreground: true },
+    // the city of Tbilisi (OSM relation 1996871, admin_level 4): the map edge fades along it where the areas reach it;
+    // the mountains south-west of Mtatsminda and the ridge north-east of the Tbilisi Sea, above the height pass, have no areas
+    outline: { relations: [1996871] },
+    // Tbilisi International (TBS/UGTB), runway 13R: threshold and heading from OSM (way of runway 13R/31L), ground
+    // from Copernicus (479 m) + geoid; the approach from the north-west passes over Isani and Samgori. Jets taxi to
+    // the terminal's stands 1–16 (OSM parking positions)
+    airport: {
+      lat: 41.67806, lon: 44.93986, runwayHeadingDeg: 136.6, h: 502, from: 8000, to: -2600, brake: 2.2,
+      ground: { bbox: [41.650, 44.925, 41.685, 44.975], stands: "^([1-9]|1[0-6])$" },
+    },
   },
   wieliczka: {
     title: "Wieliczka",
