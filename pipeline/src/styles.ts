@@ -108,6 +108,9 @@ export interface StylePreset {
   /** Football pitches (OSM leisure=pitch, sport=soccer) marked out (page/ground.ts): touchlines, halfway line, centre
    *  circle, penalty and goal areas, spots, arcs and goals, scaled to the pitch, over mowing stripes. */
   pitchMarkings: boolean;
+  /** Greenhouses (ALKIS 2740/2741) in glass (scene.ts style 13: Venlo ridges on flat roofs, glazed walls on a plinth) or,
+   *  narrow and pitched, as foil tunnels (style 14: milky barrels with hoop ribs), as AI repaints draw them. */
+  greenhouses: boolean;
   /** Industrial landuse as concrete yards (page/ground.ts): a neutral grey floor with a fine grain, soft mottling and
    *  faint stains, as AI repaints draw yards (no slab joints). */
   concreteYards: boolean;
@@ -179,13 +182,13 @@ const PL_HOMES = [
 ];
 
 /** Stuttgart (the first styled region): contact shadows only. */
-const STUTTGART: StylePreset = { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, concreteYards: true, industrialYards: true, crops: true, softGrass: true, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, roofFloor: 0, osmRoofs: null, osmParts: false, osmLevels: null, softBanks: false };
+const STUTTGART: StylePreset = { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, greenhouses: true, concreteYards: true, industrialYards: true, crops: true, softGrass: true, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, roofFloor: 0, osmRoofs: null, osmParts: false, osmLevels: null, softBanks: false };
 
 export const STYLES = {
   /** Stuttgart (the first styled region): contact shadows only. */
   stuttgart: STUTTGART,
   /** Zagreb: Stuttgart's look as it was before parked cars and big roofs (the input its painter repaints). */
-  zagreb: { ...STUTTGART, eaves: null, sawtoothRoofs: 0, parkedCars: false, bigRoofs: false, insetWindows: false, wholeWindows: false, constructionSites: false, pitchMarkings: false, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: false, pathInk: false, gardens: false, treeShadow: null, bridgeAbutments: false, powerLines: false, richTrees: false, roofDetail: false, waterDetail: false, playgrounds: false, streetLamps: false, bridgeDetail: false, streetDetail: false, creaseInk: 0, eavesShadow: false, flatRoofDetail: false },
+  zagreb: { ...STUTTGART, eaves: null, sawtoothRoofs: 0, parkedCars: false, bigRoofs: false, insetWindows: false, wholeWindows: false, constructionSites: false, pitchMarkings: false, greenhouses: false, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: false, pathInk: false, gardens: false, treeShadow: null, bridgeAbutments: false, powerLines: false, richTrees: false, roofDetail: false, waterDetail: false, playgrounds: false, streetLamps: false, bridgeDetail: false, streetDetail: false, creaseInk: 0, eavesShadow: false, flatRoofDetail: false },
   /** Polish towns (Wieliczka): cool, soft cast shadows, the shade side of a sunny day. */
   poland: {
     castShadow: [0.60, 0.64, 0.80],
@@ -226,6 +229,7 @@ export const STYLES = {
     wholeWindows: false,
     constructionSites: false,
     pitchMarkings: false,
+    greenhouses: false,
     concreteYards: false,
     industrialYards: false,
     crops: false,
@@ -247,7 +251,7 @@ export const STYLES = {
    *  and construction sites), with roof detail; sheet-metal roofs on the low houses, storeys from the city's own
    *  tagged buildings. */
   tbilisi: {
-    castShadow: null, walls: null, monumental: [], eaves: null, trunks: false, streetDetail: false, lawns: false, richTrees: false, bushes: false, bridgeDetail: false, bridgeAbutments: false, bridgeParapets: "both", powerLines: false, playgrounds: false, waterDetail: false, parkedCars: false, barriers: false, streetLamps: false, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: false, flatRoofDetail: false, insetWindows: false, wholeWindows: false, constructionSites: false, pitchMarkings: false, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: false, pathInk: false, gardens: false, treeShadow: null, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, creaseInk: 0, eavesShadow: false, sawtoothRoofs: 0,
+    castShadow: null, walls: null, monumental: [], eaves: null, trunks: false, streetDetail: false, lawns: false, richTrees: false, bushes: false, bridgeDetail: false, bridgeAbutments: false, bridgeParapets: "both", powerLines: false, playgrounds: false, waterDetail: false, parkedCars: false, barriers: false, streetLamps: false, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: false, flatRoofDetail: false, insetWindows: false, wholeWindows: false, constructionSites: false, pitchMarkings: false, greenhouses: false, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: false, pathInk: false, gardens: false, treeShadow: null, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, creaseInk: 0, eavesShadow: false, sawtoothRoofs: 0,
     // galvanised and weathered sheet, painted rust-red, brown and green, some new clay tile
     osmRoofs: [
       [0.68, 0.69, 0.70], [0.68, 0.69, 0.70], [0.60, 0.61, 0.63], [0.60, 0.61, 0.63], [0.72, 0.70, 0.66],
@@ -265,7 +269,7 @@ export const STYLES = {
   },
   /** Munich: Stuttgart's look as of 2026-11-30, copied, not spread, so a later Stuttgart feature never changes Munich
    *  unasked; mapped roof colours no darker than a named "black" roof. */
-  munich: { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, roofFloor: 0.3, osmRoofs: null, osmParts: false, osmLevels: null, softBanks: false },
+  munich: { castShadow: null, walls: null, monumental: [], eaves: { overhang: 0.4, verge: 0.25, gutters: false }, creaseInk: 0.55, eavesShadow: true, sawtoothRoofs: 10000, trunks: false, streetDetail: true, lawns: false, richTrees: false, bushes: false, bridgeDetail: true, bridgeAbutments: true, bridgeParapets: "outer", powerLines: true, playgrounds: true, waterDetail: true, parkedCars: true, barriers: false, streetLamps: true, roofsOnPosts: false, streetFurniture: false, closedLines: true, roofDetail: true, bigRoofs: true, flatRoofDetail: true, insetWindows: true, wholeWindows: true, constructionSites: true, pitchMarkings: true, greenhouses: false, concreteYards: false, industrialYards: false, crops: false, softGrass: false, graves: true, pathInk: true, gardens: true, treeShadow: { alpha: 0.6, blur: 0.4 }, repaint: true, ink: { strength: 0.75, from: 0.35, to: 1.2, ao: 0.38 }, roofFloor: 0.3, osmRoofs: null, osmParts: false, osmLevels: null, softBanks: false },
 } satisfies Record<string, StylePreset>;
 
 export type StyleName = keyof typeof STYLES;
