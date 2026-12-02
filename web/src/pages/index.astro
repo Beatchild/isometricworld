@@ -23,9 +23,7 @@ async function loadWorld(region: string): Promise<World> {
 // PROTOTYPE: makers and source links per region, as in the map footer (web/src/scripts/map.ts)
 type Link = { text: string; href?: string };
 /** a city's makers (web/src/authors.ts), each linking to their author page */
-/** makers without an author page yet */
-const UNLISTED: Record<string, Link[]> = { tbilisi: [{ text: "Jaba Shavishvili" }] };
-const makers = (city: string): Link[] => UNLISTED[city] ?? cityAuthors(city).map((a) => ({ text: a.name, href: `/authors/${a.slug}` }));
+const makers = (city: string): Link[] => cityAuthors(city).map((a) => ({ text: a.name, href: `/authors/${a.slug}` }));
 const OSM: Link = { text: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" };
 const DEM: Link = { text: "Copernicus DEM © DLR, Airbus DS" };
 // GUGiK (PZGiK material, CC BY 4.0) requires its notice wherever the map is published

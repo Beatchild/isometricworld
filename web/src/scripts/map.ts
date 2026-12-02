@@ -663,7 +663,7 @@ const moreCredits = [
       : REGION === "munich" // the Munich region was built by Anthony Simon
         ? `Made by ${maker("anthony-simon", "Anthony Simon")}`
         : REGION === "tbilisi-north" // the Tbilisi region was built by Jaba Shavishvili
-          ? `Made by Jaba Shavishvili`
+          ? `Made by ${maker("jaba-shavishvili", "Jaba Shavishvili")}`
           : `Made by ${maker("dmytro-krasun", "Dmytro Krasun")}`,
 ];
 // each credit stays on one line; the separator rides at the end of the previous one so no line starts with "·"
